@@ -54,6 +54,7 @@
   "archive_read": "Read",
   "archive_unread": "Unread",
   "about_title": "Settings",
+  "about_language": "Language",
   "about_exact_alarm": "Exact Notifications",
   "about_exact_on": "Enabled: notification fires exactly on time, but requires separate Android permission.\n\nDisabled (default): notification may be delayed by a few minutes, but always works.",
   "about_exact_denied": "Exact alarm permission not granted. Staying in inexact mode.",

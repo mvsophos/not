@@ -46,6 +46,25 @@ class _AboutPageState extends State<AboutPage> {
           ),
           const Divider(),
           ListTile(
+            leading: const Icon(Icons.language),
+            title: Text(context.tr('about_language')),
+            subtitle: Text(
+              context.locale.languageCode == 'ru'
+                  ? 'Русский'
+                  : 'English',
+            ),
+            trailing: TextButton(
+              onPressed: () {
+                final newLang = context.locale.languageCode == 'ru' ? 'en' : 'ru';
+                context.setLocale(Locale(newLang));
+              },
+              child: Text(
+                context.locale.languageCode == 'ru' ? 'English' : 'Русский',
+              ),
+            ),
+          ),
+          const Divider(),
+          ListTile(
             leading: const Icon(Icons.notifications),
             title: Text(context.tr('app_name')),
             subtitle: Text(context.tr('about_version')),
