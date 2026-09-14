@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -143,6 +144,13 @@ class NotificationService {
     required DateTime scheduledAt,
     bool repeatEnabled = false,
     int repeatIntervalMinutes = 1,
+    // Звук
+    String soundName = 'default',
+    String soundType = 'default',
+    // Вибрация
+    bool vibrationEnabled = true,
+    String vibrationPatternName = 'medium',
+    List<int> vibrationPattern = const [100, 500],
   }) async {
     final id = DateTime.now().millisecondsSinceEpoch.remainder(1000000);
     final item = NotificationItem(
@@ -153,6 +161,11 @@ class NotificationService {
       repeatEnabled: repeatEnabled,
       repeatIntervalMinutes: repeatIntervalMinutes,
       createdAt: DateTime.now(),
+      soundName: soundName,
+      soundType: soundType,
+      vibrationEnabled: vibrationEnabled,
+      vibrationPatternName: vibrationPatternName,
+      vibrationPattern: vibrationPattern,
     );
 
     await _storage.save(item);
@@ -166,6 +179,22 @@ class NotificationService {
     final location = tz.local;
     final tz.TZDateTime scheduledTZ = tz.TZDateTime.from(item.scheduledAt, location);
 
+    // Определяем звук
+    AndroidNotificationSound? androidSound;
+    if (item.soundType == 'custom') {
+      androidSound = UriAndroidNotificationSound(item.soundName);
+    } else if (item.soundName == 'default') {
+      androidSound = null; // system default
+    } else {
+      androidSound = UriAndroidNotificationSound(item.soundName);
+    }
+
+    // Определяем вибрацию
+    Int64List? vibrationPattern;
+    if (item.vibrationEnabled) {
+      vibrationPattern = Int64List.fromList(item.vibrationPattern);
+    }
+
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         'reminder_channel',
@@ -174,8 +203,14 @@ class NotificationService {
         importance: Importance.max,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
+        sound: androidSound,
+        vibrationPattern: vibrationPattern,
       ),
-      iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+        sound: item.soundType == 'custom' ? item.soundName : 'default',
+      ),
     );
 
     if (item.repeatEnabled) {

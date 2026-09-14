@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:notification_manager/services/notification_service.dart';
 
@@ -17,11 +18,8 @@ class _AboutPageState extends State<AboutPage> {
       if (!granted) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Разрешение на точные будильники не выдано. '
-              'Оставляем неточный режим.',
-            ),
+          SnackBar(
+            content: Text(context.tr('about_exact_denied')),
             backgroundColor: Colors.orange,
           ),
         );
@@ -36,32 +34,27 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Настройки')),
+      appBar: AppBar(title: Text(context.tr('about_title'))),
       body: ListView(
         children: [
           SwitchListTile(
             secondary: const Icon(Icons.alarm),
-            title: const Text('Точные уведомления'),
-            subtitle: const Text(
-              'Включено: уведомление приходит секунда в секунду, '
-              'но требует отдельного разрешения Android.\n\n'
-              'Выключено (по умолчанию): уведомление может прийти '
-              'с задержкой до нескольких минут, зато работает всегда.',
-            ),
+            title: Text(context.tr('about_exact_alarm')),
+            subtitle: Text(context.tr('about_exact_on')),
             value: _service.settings.useExactAlarm,
             onChanged: _toggleExactAlarm,
           ),
           const Divider(),
-          const ListTile(
-            leading: Icon(Icons.notifications),
-            title: Text('Notification Manager'),
-            subtitle: Text('Версия 1.0.0'),
+          ListTile(
+            leading: const Icon(Icons.notifications),
+            title: Text(context.tr('app_name')),
+            subtitle: Text(context.tr('about_version')),
           ),
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
-              'Менеджер напоминаний с отслеживанием прочтения',
-              style: TextStyle(color: Colors.grey),
+              context.tr('about_desc'),
+              style: const TextStyle(color: Colors.grey),
             ),
           ),
         ],

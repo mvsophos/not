@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:notification_manager/models/notification_item.dart';
 import 'package:notification_manager/services/notification_service.dart';
@@ -36,7 +37,7 @@ class _ArchivedPageState extends State<ArchivedPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Архив'),
+        title: Text(context.tr('archive_title')),
         actions: [
           if (_archived.isNotEmpty)
             IconButton(
@@ -45,12 +46,12 @@ class _ArchivedPageState extends State<ArchivedPage> {
                 showDialog(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Очистить архив?'),
-                    content: const Text('Все архивные уведомления будут удалены'),
+                    title: Text(context.tr('archive_clear_confirm')),
+                    content: Text(context.tr('archive_clear_content')),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Отмена'),
+                        child: Text(context.tr('archive_cancel')),
                       ),
                       TextButton(
                         onPressed: () async {
@@ -60,13 +61,13 @@ class _ArchivedPageState extends State<ArchivedPage> {
                           }
                           _loadArchived();
                         },
-                        child: const Text('Очистить'),
+                        child: Text(context.tr('archive_clear')),
                       ),
                     ],
                   ),
                 );
               },
-              tooltip: 'Очистить архив',
+              tooltip: context.tr('archive_clear'),
             ),
         ],
       ),
@@ -78,7 +79,7 @@ class _ArchivedPageState extends State<ArchivedPage> {
                   Icon(Icons.inventory_2, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
                   Text(
-                    'Архив пуст',
+                    context.tr('archive_empty'),
                     style: TextStyle(color: Colors.grey[600], fontSize: 16),
                   ),
                 ],
@@ -112,14 +113,14 @@ class _ArchivedPageState extends State<ArchivedPage> {
                         const SizedBox(height: 4),
                         Text(_formatDateTime(item.scheduledAt)),
                         if (item.isRead)
-                          const Text(
-                            'Прочитано',
-                            style: TextStyle(fontSize: 12, color: Colors.green),
+                          Text(
+                            context.tr('archive_read'),
+                            style: const TextStyle(fontSize: 12, color: Colors.green),
                           ),
                         if (!item.isRead)
-                          const Text(
-                            'Не прочитано',
-                            style: TextStyle(fontSize: 12, color: Colors.orange),
+                          Text(
+                            context.tr('archive_unread'),
+                            style: const TextStyle(fontSize: 12, color: Colors.orange),
                           ),
                       ],
                     ),

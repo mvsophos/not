@@ -10,6 +10,15 @@ class NotificationItem {
   final DateTime createdAt;
   final DateTime? lastShownAt;
 
+  // Звук
+  final String soundName;
+  final String soundType; // 'default', 'built_in', 'custom'
+
+  // Вибрация
+  final bool vibrationEnabled;
+  final String vibrationPatternName;
+  final List<int> vibrationPattern;
+
   NotificationItem({
     required this.id,
     required this.title,
@@ -21,6 +30,11 @@ class NotificationItem {
     this.isArchived = false,
     required this.createdAt,
     this.lastShownAt,
+    this.soundName = 'default',
+    this.soundType = 'default',
+    this.vibrationEnabled = true,
+    this.vibrationPatternName = 'medium',
+    this.vibrationPattern = const [100, 500],
   });
 
   Map<String, dynamic> toMap() {
@@ -35,10 +49,21 @@ class NotificationItem {
       'isArchived': isArchived,
       'createdAt': createdAt.millisecondsSinceEpoch,
       'lastShownAt': lastShownAt?.millisecondsSinceEpoch,
+      'soundName': soundName,
+      'soundType': soundType,
+      'vibrationEnabled': vibrationEnabled,
+      'vibrationPatternName': vibrationPatternName,
+      'vibrationPattern': vibrationPattern,
     };
   }
 
   factory NotificationItem.fromMap(Map<String, dynamic> map) {
+    final pattern = map['vibrationPattern'];
+    List<int> vibrationPattern = const [100, 500];
+    if (pattern is List) {
+      vibrationPattern = pattern.map((e) => e as int).toList();
+    }
+
     return NotificationItem(
       id: map['id'] as int,
       title: map['title'] as String,
@@ -52,6 +77,11 @@ class NotificationItem {
       lastShownAt: map['lastShownAt'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['lastShownAt'] as int)
           : null,
+      soundName: map['soundName'] as String,
+      soundType: map['soundType'] as String,
+      vibrationEnabled: map['vibrationEnabled'] as bool,
+      vibrationPatternName: map['vibrationPatternName'] as String,
+      vibrationPattern: vibrationPattern,
     );
   }
 
@@ -60,6 +90,11 @@ class NotificationItem {
     bool? isRead,
     bool? isArchived,
     DateTime? lastShownAt,
+    String? soundName,
+    String? soundType,
+    bool? vibrationEnabled,
+    String? vibrationPatternName,
+    List<int>? vibrationPattern,
   }) {
     return NotificationItem(
       id: id,
@@ -72,6 +107,11 @@ class NotificationItem {
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt,
       lastShownAt: lastShownAt ?? this.lastShownAt,
+      soundName: soundName ?? this.soundName,
+      soundType: soundType ?? this.soundType,
+      vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+      vibrationPatternName: vibrationPatternName ?? this.vibrationPatternName,
+      vibrationPattern: vibrationPattern ?? this.vibrationPattern,
     );
   }
 }

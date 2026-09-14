@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:notification_manager/models/notification_item.dart';
 import 'package:notification_manager/services/notification_service.dart';
@@ -55,15 +56,12 @@ class _HomePageState extends State<HomePage> {
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
             icon: const Icon(Icons.notifications_off, size: 48, color: Colors.orange),
-            title: const Text('Разрешение на уведомления'),
-            content: const Text(
-              'Приложению нужно разрешение на отправку напоминаний. '
-              'Без этого уведомления не будут работать.',
-            ),
+            title: Text(context.tr('permission_title')),
+            content: Text(context.tr('permission_content')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Позже'),
+                child: Text(context.tr('permission_later')),
               ),
               FilledButton(
                 onPressed: () async {
@@ -73,7 +71,7 @@ class _HomePageState extends State<HomePage> {
                     _showPermissionDeniedDialog();
                   }
                 },
-                child: const Text('Запросить'),
+                child: Text(context.tr('permission_request')),
               ),
             ],
           ),
@@ -87,15 +85,12 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.warning_amber, size: 48, color: Colors.red),
-        title: const Text('Не удалось запросить разрешение'),
-        content: const Text(
-          'Разрешение было отклонено. Вы можете включить его вручную: '
-          'Настройки → Приложения → Notification Manager → Уведомления.',
-        ),
+        title: Text(context.tr('permission_denied_title')),
+        content: Text(context.tr('permission_denied_content')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Понятно'),
+            child: Text(context.tr('permission_ok')),
           ),
         ],
       ),
@@ -145,11 +140,11 @@ class _HomePageState extends State<HomePage> {
     final tomorrow = today.add(const Duration(days: 1));
     final target = DateTime(dt.year, dt.month, dt.day);
 
-    if (target == today) return 'Сегодня';
-    if (target == tomorrow) return 'Завтра';
+    if (target == today) return context.tr('home_today');
+    if (target == tomorrow) return context.tr('home_tomorrow');
 
     final yesterday = today.subtract(const Duration(days: 1));
-    if (target == yesterday) return 'Вчера';
+    if (target == yesterday) return context.tr('home_yesterday');
 
     return _formatDate(dt);
   }
@@ -165,9 +160,9 @@ class _HomePageState extends State<HomePage> {
             children: [
               Icon(Icons.notifications, size: 80, color: Colors.white),
               const SizedBox(height: 24),
-              const Text(
-                'Notification Manager',
-                style: TextStyle(
+              Text(
+                context.tr('app_name'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -176,6 +171,11 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 16),
               const CircularProgressIndicator(
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.tr('splash_loading'),
+                style: const TextStyle(color: Colors.white70),
               ),
             ],
           ),
@@ -192,24 +192,24 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.notifications, size: 24),
-            SizedBox(width: 8),
-            Text('Напоминания'),
+            const SizedBox(width: 8),
+            Text(context.tr('home_title')),
           ],
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.archive_outlined),
             onPressed: _navigateToArchived,
-            tooltip: 'Архив',
+            tooltip: context.tr('home_archive'),
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             onPressed: _navigateToAbout,
-            tooltip: 'О приложении',
+            tooltip: context.tr('home_settings'),
           ),
         ],
       ),
@@ -225,14 +225,14 @@ class _HomePageState extends State<HomePage> {
                         Icon(Icons.notifications_off, size: 80, color: Colors.grey[400]),
                         const SizedBox(height: 16),
                         Text(
-                          'Нет предстоящих уведомлений',
+                          context.tr('home_empty'),
                           style: TextStyle(color: Colors.grey[600], fontSize: 16),
                         ),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
                           onPressed: _navigateToCreate,
                           icon: const Icon(Icons.add),
-                          label: const Text('Создать'),
+                          label: Text(context.tr('home_create')),
                         ),
                       ],
                     ),
@@ -286,7 +286,7 @@ class _HomePageState extends State<HomePage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _navigateToCreate,
         icon: const Icon(Icons.add),
-        label: const Text('Создать'),
+        label: Text(context.tr('home_create')),
       ),
     );
   }
@@ -315,17 +315,17 @@ class _NotificationCard extends StatelessWidget {
             context: context,
             builder: (ctx) => AlertDialog(
               title: Text(
-                item.title.isEmpty || item.title == 'Напоминание'
-                    ? 'Без названия'
+                item.title.isEmpty || item.title == context.tr('create_name_hint')
+                    ? context.tr('home_no_title')
                     : item.title,
               ),
               content: Text(
-                item.body.isEmpty ? 'Без текста' : item.body,
+                item.body.isEmpty ? context.tr('home_no_body') : item.body,
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Закрыть'),
+                  child: Text(context.tr('about_close')),
                 ),
               ],
             ),
@@ -356,8 +356,8 @@ class _NotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.title.isEmpty || item.title == 'Напоминание'
-                          ? 'Без названия'
+                      item.title.isEmpty || item.title == context.tr('create_name_hint')
+                          ? context.tr('home_no_title')
                           : item.title,
                       style: const TextStyle(
                         fontSize: 16,
@@ -381,7 +381,7 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     if (item.body.isEmpty)
                       Text(
-                        'Без текста',
+                        context.tr('home_no_body'),
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey[500],
@@ -395,7 +395,7 @@ class _NotificationCard extends StatelessWidget {
                           Icon(Icons.repeat, size: 12, color: Colors.green[700]),
                           const SizedBox(width: 4),
                           Text(
-                            'Повтор каждые ${item.repeatIntervalMinutes} мин',
+                            context.tr('home_repeat', args: [item.repeatIntervalMinutes.toString()]),
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.green[700],
@@ -413,13 +413,13 @@ class _NotificationCard extends StatelessWidget {
                   if (value == 'delete') onDelete();
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
                     child: Row(
                       children: [
                         Icon(Icons.delete, size: 20, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('Удалить'),
+                        const SizedBox(width: 8),
+                        Text(context.tr('home_delete')),
                       ],
                     ),
                   ),

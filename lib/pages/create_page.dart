@@ -1,6 +1,8 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:notification_manager/services/notification_service.dart';
 import 'package:notification_manager/utils/app_constants.dart';
+import 'package:notification_manager/utils/notification_assets.dart';
 
 class CreatePage extends StatefulWidget {
   const CreatePage({super.key});
@@ -17,6 +19,18 @@ class _CreatePageState extends State<CreatePage> {
   TimeOfDay _selectedTime = TimeOfDay.now();
   bool _repeatEnabled = false;
   double _repeatInterval = 5.0;
+
+  // Звук
+  String _selectedSound = 'default';
+  String _soundType = 'default';
+  bool _useCustomSound = false;
+  String? _customSound;
+
+  // Вибрация
+  bool _vibrationEnabled = true;
+  String _vibrationPatternName = 'medium';
+  bool _useCustomVibration = false;
+  final _customVibrationController = TextEditingController(text: '100,500');
 
   final NotificationService _service = NotificationService();
 
@@ -52,8 +66,41 @@ class _CreatePageState extends State<CreatePage> {
     );
 
     if (scheduled.isBefore(DateTime.now())) {
-      _showError('Выберите будущее время');
+      _showError(context.tr('create_error_future'));
       return;
+    }
+
+    // Определяем звук
+    String soundName;
+    String soundType;
+    if (_useCustomSound && _customSound != null) {
+      soundName = _customSound!;
+      soundType = 'custom';
+    } else {
+      soundName = _selectedSound;
+      soundType = _selectedSound == 'default' ? 'default' : 'built_in';
+    }
+
+    // Определяем вибрацию
+    List<int> vibrationPattern;
+    String vibrationPatternName;
+    if (_useCustomVibration) {
+      try {
+        vibrationPattern = _customVibrationController.text
+            .split(',')
+            .map((e) => int.tryParse(e.trim()) ?? 0)
+            .where((e) => e > 0)
+            .toList();
+        if (vibrationPattern.isEmpty) {
+          vibrationPattern = const [100, 500];
+        }
+      } catch (_) {
+        vibrationPattern = const [100, 500];
+      }
+      vibrationPatternName = 'custom';
+    } else {
+      vibrationPattern = VibrationPatterns.getPattern(_vibrationPatternName);
+      vibrationPatternName = _vibrationPatternName;
     }
 
     try {
@@ -67,14 +114,19 @@ class _CreatePageState extends State<CreatePage> {
         repeatIntervalMinutes: _repeatEnabled
             ? _repeatInterval.toInt().clamp(1, 1440)
             : 1,
+        soundName: soundName,
+        soundType: soundType,
+        vibrationEnabled: _vibrationEnabled,
+        vibrationPatternName: vibrationPatternName,
+        vibrationPattern: vibrationPattern,
       );
 
       if (mounted) {
         Navigator.pop(context);
-        _showSuccess('Уведомление создано');
+        _showSuccess(context.tr('create_success'));
       }
     } catch (e) {
-      _showError('Ошибка: $e');
+      _showError(context.tr('create_error_generic', args: [e.toString()]));
     }
   }
 
@@ -94,6 +146,7 @@ class _CreatePageState extends State<CreatePage> {
   void dispose() {
     _titleController.dispose();
     _bodyController.dispose();
+    _customVibrationController.dispose();
     super.dispose();
   }
 
@@ -101,12 +154,12 @@ class _CreatePageState extends State<CreatePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Новое уведомление'),
+        title: Text(context.tr('create_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.check, color: Colors.white),
             onPressed: _save,
-            tooltip: 'Сохранить',
+            tooltip: context.tr('create_save'),
           ),
         ],
       ),
@@ -119,8 +172,8 @@ class _CreatePageState extends State<CreatePage> {
             TextField(
               controller: _titleController,
               decoration: InputDecoration(
-                labelText: 'Название',
-                hintText: 'Например: Собрание (необязательно)',
+                labelText: context.tr('create_name_label'),
+                hintText: context.tr('create_name_hint'),
                 prefixIcon: const Icon(Icons.title),
                 border: const OutlineInputBorder(),
               ),
@@ -131,8 +184,8 @@ class _CreatePageState extends State<CreatePage> {
             TextField(
               controller: _bodyController,
               decoration: InputDecoration(
-                labelText: 'Текст уведомления',
-                hintText: 'Текст, который будет внутри (необязательно)',
+                labelText: context.tr('create_body_label'),
+                hintText: context.tr('create_body_hint'),
                 prefixIcon: const Icon(Icons.description),
                 border: const OutlineInputBorder(),
               ),
@@ -144,8 +197,8 @@ class _CreatePageState extends State<CreatePage> {
             InkWell(
               onTap: _selectDate,
               child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Дата',
+                decoration: InputDecoration(
+                  labelText: context.tr('create_date_label'),
                   prefixIcon: Icon(Icons.calendar_today),
                   border: OutlineInputBorder(),
                 ),
@@ -168,8 +221,8 @@ class _CreatePageState extends State<CreatePage> {
             InkWell(
               onTap: _selectTime,
               child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Время',
+                decoration: InputDecoration(
+                  labelText: context.tr('create_time_label'),
                   prefixIcon: Icon(Icons.access_time),
                   border: OutlineInputBorder(),
                 ),
@@ -204,12 +257,12 @@ class _CreatePageState extends State<CreatePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Повторять, если не прочитано',
+                                context.tr('create_repeat_title'),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              const Text(
-                                'Уведомление будет повторяться через указанный интервал',
-                                style: TextStyle(fontSize: 12, color: Colors.grey),
+                              Text(
+                                context.tr('create_repeat_desc'),
+                                style: const TextStyle(fontSize: 12, color: Colors.grey),
                               ),
                             ],
                           ),
@@ -228,7 +281,7 @@ class _CreatePageState extends State<CreatePage> {
                         children: [
                           const Icon(Icons.timer, size: 20),
                           const SizedBox(width: 8),
-                          const Text('Каждые '),
+                          Text(context.tr('create_repeat_every')),
                           Expanded(
                             child: Slider(
                               value: _repeatInterval,
@@ -249,13 +302,172 @@ class _CreatePageState extends State<CreatePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Звук
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_active,
+                          color: Colors.blue[700],
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          context.tr('create_sound_title'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _selectedSound,
+                      decoration: InputDecoration(
+                        labelText: context.tr('create_builtin_sound'),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: NotificationSounds.builtIn.entries.map((e) {
+                        return DropdownMenuItem(
+                          value: e.value,
+                          child: Text(context.tr(e.key)),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedSound = val!;
+                          _soundType = 'built_in';
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: _useCustomSound,
+                          onChanged: (val) {
+                            setState(() {
+                              _useCustomSound = val!;
+                              if (!_useCustomSound) {
+                                _customSound = null;
+                              }
+                            });
+                          },
+                        ),
+                        Text(context.tr('create_custom_sound')),
+                      ],
+                    ),
+                    if (_useCustomSound)
+                      DropdownButtonFormField<String>(
+                        value: _customSound,
+                        decoration: InputDecoration(
+                          labelText: context.tr('create_select_file'),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: NotificationSounds.custom.entries.map((e) {
+                          return DropdownMenuItem(
+                            value: e.value,
+                            child: Text(context.tr(e.key)),
+                          );
+                        }).toList(),
+                        onChanged: (val) => setState(() => _customSound = val),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Вибрация
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.vibration,
+                          color: Colors.purple[700],
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          context.tr('create_vibration_title'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      title: Text(context.tr('create_enable_vibration')),
+                      value: _vibrationEnabled,
+                      onChanged: (val) {
+                        setState(() => _vibrationEnabled = val);
+                      },
+                    ),
+                    if (_vibrationEnabled) ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _vibrationPatternName,
+                        decoration: InputDecoration(
+                          labelText: context.tr('create_vibration_pattern'),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: VibrationPatterns.presets.keys.map((key) {
+                          return DropdownMenuItem(
+                            value: key,
+                            child: Text(context.tr('vibration_${key}')),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          setState(() => _vibrationPatternName = val!);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: _useCustomVibration,
+                            onChanged: (val) {
+                              setState(() {
+                                _useCustomVibration = val!;
+                                if (!_useCustomVibration) {
+                                  _customVibrationController.text = '100,500';
+                                }
+                              });
+                            },
+                          ),
+                          Text(context.tr('create_custom_pattern')),
+                        ],
+                      ),
+                      if (_useCustomVibration)
+                        TextField(
+                          controller: _customVibrationController,
+                          decoration: InputDecoration(
+                            labelText: context.tr('create_pattern_format'),
+                            hintText: context.tr('create_pattern_hint'),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
 
             // Кнопка сохранения
             ElevatedButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.add_alarm),
-              label: const Text('Создать уведомление'),
+              label: Text(context.tr('create_button')),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
