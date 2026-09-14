@@ -1,0 +1,26 @@
+name: notification_manager
+description: My own notification manager
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^17.1.0
+  timezone: ^0.9.4
+  intl: ^0.19.0
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.7
+
+# есть идея касаемо того как сделать дальше: можно отправлять уведомления в формате сообщений своим друзьям. Ну то есть связанным устройствам (но это сильно потом, надо как то учитывать то как их отправлять)

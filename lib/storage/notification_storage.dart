@@ -1,0 +1,114 @@
+import 'dart:convert';
+
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:notification_manager/models/notification_item.dart';
+
+class NotificationStorage {
+  static const String _boxName = 'notifications';
+
+  Box<String>? _box;
+  bool _isInitialized = false;
+
+  Future<void> init() async {
+    _box = await Hive.openBox<String>(_boxName);
+    _isInitialized = true;
+  }
+
+  Box<String>? get box => _box;
+
+  bool get isInitialized => _isInitialized;
+
+  Future<void> save(NotificationItem item) async {
+    if (!_isInitialized || _box == null) return;
+    await _box!.put(item.id.toString(), jsonEncode(item.toMap())); // ключ—строка
+  }
+
+  Future<void> saveAll(List<NotificationItem> items) async {
+    if (!_isInitialized || _box == null) return;
+    for (final item in items) {
+      await _box!.put(item.id, jsonEncode(item.toMap()));
+    }
+  }
+
+  NotificationItem? getById(int id) {
+    if (!_isInitialized || _box == null) return null;
+    final raw = _box!.get(id.toString());
+    if (raw == null) return null;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return NotificationItem.fromMap(map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<NotificationItem> getAll() {
+    if (!_isInitialized || _box == null) return [];
+    final items = <NotificationItem>[];
+    for (final key in _box!.keys) {
+      final raw = _box!.get(key.toString());
+      if (raw != null) {
+        try {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          items.add(NotificationItem.fromMap(map));
+        } catch (_) {
+          // Skip corrupted entries
+        }
+      }
+    }
+    items.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return items;
+  }
+
+  List<NotificationItem> getUpcoming() {
+    return getAll()
+        .where((item) => !item.isArchived)
+        .toList();
+  }
+
+  List<NotificationItem> getArchived() {
+    return getAll()
+        .where((item) => item.isArchived)
+        .toList();
+  }
+
+  Future<void> archive(int id) async {
+    if (!_isInitialized || _box == null) return;
+    final item = getById(id);
+    if (item != null) {
+      final updated = item.copyWith(isArchived: true);
+      await save(updated);
+    }
+  }
+
+  Future<void> markAsRead(int id) async {
+    if (!_isInitialized || _box == null) return;
+    final item = getById(id);
+    if (item != null) {
+      final updated = item.copyWith(
+        isRead: true,
+        lastShownAt: DateTime.now(),
+      );
+      await save(updated);
+    }
+  }
+
+  Future<void> delete(int id) async {
+    if (!_isInitialized || _box == null) return;
+    await _box!.delete(id.toString());
+  }
+
+  Future<void> deleteAll() async {
+    if (!_isInitialized || _box == null) return;
+    await _box!.clear();
+  }
+
+  Future<void> updateLastShown(int id) async {
+    if (!_isInitialized || _box == null) return;
+    final item = getById(id);
+    if (item != null) {
+      final updated = item.copyWith(lastShownAt: DateTime.now());
+      await save(updated);
+    }
+  }
+}
