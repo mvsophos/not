@@ -111,9 +111,8 @@ class _CreatePageState extends State<CreatePage> {
         body: _bodyController.text.trim(),
         scheduledAt: scheduled,
         repeatEnabled: _repeatEnabled,
-        repeatIntervalMinutes: _repeatEnabled
-            ? _repeatInterval.toInt().clamp(1, 1440)
-            : 1,
+        repeatIntervalMinutes:
+            _repeatEnabled ? _repeatInterval.toInt().clamp(1, 1440) : 1,
         soundName: soundName,
         soundType: soundType,
         vibrationEnabled: _vibrationEnabled,
@@ -264,11 +263,13 @@ class _CreatePageState extends State<CreatePage> {
                             children: [
                               Text(
                                 context.tr('create_repeat_title'),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
                               ),
                               Text(
                                 context.tr('create_repeat_desc'),
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey),
                               ),
                             ],
                           ),

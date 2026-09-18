@@ -55,7 +55,8 @@ class _HomePageState extends State<HomePage> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            icon: const Icon(Icons.notifications_off, size: 48, color: Colors.orange),
+            icon: const Icon(Icons.notifications_off,
+                size: 48, color: Colors.orange),
             title: Text(context.tr('permission_title')),
             content: Text(context.tr('permission_content')),
             actions: [
@@ -66,7 +67,8 @@ class _HomePageState extends State<HomePage> {
               FilledButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
-                  final granted = await _service.requestNotificationPermission();
+                  final granted =
+                      await _service.requestNotificationPermission();
                   if (mounted && !granted) {
                     _showPermissionDeniedDialog();
                   }
@@ -222,11 +224,13 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.notifications_off, size: 80, color: Colors.grey[400]),
+                        Icon(Icons.notifications_off,
+                            size: 80, color: Colors.grey[400]),
                         const SizedBox(height: 16),
                         Text(
                           context.tr('home_empty'),
-                          style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                          style:
+                              TextStyle(color: Colors.grey[600], fontSize: 16),
                         ),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
@@ -262,7 +266,8 @@ class _HomePageState extends State<HomePage> {
                           ),
                           // Карточки
                           ...items.map((item) {
-                            final isPast = item.scheduledAt.isBefore(DateTime.now());
+                            final isPast =
+                                item.scheduledAt.isBefore(DateTime.now());
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -315,7 +320,8 @@ class _NotificationCard extends StatelessWidget {
             context: context,
             builder: (ctx) => AlertDialog(
               title: Text(
-                item.title.isEmpty || item.title == context.tr('create_name_hint')
+                item.title.isEmpty ||
+                        item.title == context.tr('create_name_hint')
                     ? context.tr('home_no_title')
                     : item.title,
               ),
@@ -356,7 +362,8 @@ class _NotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.title.isEmpty || item.title == context.tr('create_name_hint')
+                      item.title.isEmpty ||
+                              item.title == context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                       style: const TextStyle(
@@ -392,10 +399,12 @@ class _NotificationCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.repeat, size: 12, color: Colors.green[700]),
+                          Icon(Icons.repeat,
+                              size: 12, color: Colors.green[700]),
                           const SizedBox(width: 4),
                           Text(
-                            context.tr('home_repeat', args: [item.repeatIntervalMinutes.toString()]),
+                            context.tr('home_repeat',
+                                args: [item.repeatIntervalMinutes.toString()]),
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.green[700],

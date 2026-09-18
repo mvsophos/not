@@ -68,7 +68,8 @@ class NotificationItem {
       id: map['id'] as int,
       title: map['title'] as String,
       body: map['body'] as String,
-      scheduledAt: DateTime.fromMillisecondsSinceEpoch(map['scheduledAt'] as int),
+      scheduledAt:
+          DateTime.fromMillisecondsSinceEpoch(map['scheduledAt'] as int),
       repeatEnabled: map['repeatEnabled'] as bool,
       repeatIntervalMinutes: map['repeatIntervalMinutes'] as int,
       isRead: map['isRead'] as bool,

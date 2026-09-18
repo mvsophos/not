@@ -35,14 +35,13 @@ class _AboutPageState extends State<AboutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
-        title: Text(context.tr('about_title'))
-      ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              Navigator.pop(context);
+            },
+          ),
+          title: Text(context.tr('about_title'))),
       body: ListView(
         children: [
           SwitchListTile(
@@ -57,13 +56,12 @@ class _AboutPageState extends State<AboutPage> {
             leading: const Icon(Icons.language),
             title: Text(context.tr('about_language')),
             subtitle: Text(
-              context.locale.languageCode == 'ru'
-                  ? 'Русский'
-                  : 'English',
+              context.locale.languageCode == 'ru' ? 'Русский' : 'English',
             ),
             trailing: TextButton(
               onPressed: () {
-                final newLang = context.locale.languageCode == 'ru' ? 'en' : 'ru';
+                final newLang =
+                    context.locale.languageCode == 'ru' ? 'en' : 'ru';
                 context.setLocale(Locale(newLang));
               },
               child: Text(

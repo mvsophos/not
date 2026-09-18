@@ -8,19 +8,14 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   await EasyLocalization.ensureInitialized();
-  runApp(
-    EasyLocalization(
-      supportedLocales: const [
-        Locale('en'),
-        Locale('ru')
-      ],
-      fallbackLocale: const Locale('en'),
-      path: 'assets/lang',
-      useOnlyLangCode: true,
-      startLocale: const Locale('en'),
-      child: const MyApp(),
-    )
-  );
+  runApp(EasyLocalization(
+    supportedLocales: const [Locale('en'), Locale('ru')],
+    fallbackLocale: const Locale('en'),
+    path: 'assets/lang',
+    useOnlyLangCode: true,
+    startLocale: const Locale('en'),
+    child: const MyApp(),
+  ));
 }
 
 class MyApp extends StatelessWidget {
@@ -29,15 +24,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        locale: context.locale,
-        supportedLocales: context.supportedLocales,
-        localizationsDelegates: context.localizationDelegates,
-        theme: ThemeData(
-          colorSchemeSeed: Colors.blue,
-          useMaterial3: true,
-        ),
-        home: const HomePage(),
+      debugShowCheckedModeBanner: false,
+      locale: context.locale,
+      supportedLocales: context.supportedLocales,
+      localizationsDelegates: context.localizationDelegates,
+      theme: ThemeData(
+        colorSchemeSeed: Colors.blue,
+        useMaterial3: true,
+      ),
+      home: const HomePage(),
     );
   }
 }

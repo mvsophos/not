@@ -13,7 +13,8 @@ class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   final NotificationStorage _storage = NotificationStorage();
   final SettingsStorage _settings = SettingsStorage();
 
@@ -29,7 +30,7 @@ class NotificationService {
   Future<void> init() async {
     // Already initialized, return immediately
     if (_isInitialized) return;
-    
+
     // Start initializing
     tz.initializeTimeZones();
     await _storage.init();
@@ -51,7 +52,8 @@ class NotificationService {
 
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
+    const DarwinInitializationSettings iosSettings =
+        DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
       requestSoundPermission: true,
@@ -177,7 +179,8 @@ class NotificationService {
     if (kIsWeb) return;
 
     final location = tz.local;
-    final tz.TZDateTime scheduledTZ = tz.TZDateTime.from(item.scheduledAt, location);
+    final tz.TZDateTime scheduledTZ =
+        tz.TZDateTime.from(item.scheduledAt, location);
 
     // Определяем звук
     AndroidNotificationSound? androidSound;
@@ -216,12 +219,13 @@ class NotificationService {
     if (item.repeatEnabled) {
       await _scheduleRepeatingNotification(item, details);
     } else {
-      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.requestExactAlarmsPermission();
 
       final mode = _settings.useExactAlarm
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
 
       await _plugin.zonedSchedule(
         item.id,
@@ -329,7 +333,8 @@ class NotificationService {
     try {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      final granted = await androidPlugin?.requestNotificationsPermission() ?? false;
+      final granted =
+          await androidPlugin?.requestNotificationsPermission() ?? false;
       _hasNotificationPermission = granted;
       _notificationPermissionChecked = true;
       return granted;

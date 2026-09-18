@@ -20,7 +20,8 @@ class NotificationStorage {
 
   Future<void> save(NotificationItem item) async {
     if (!_isInitialized || _box == null) return;
-    await _box!.put(item.id.toString(), jsonEncode(item.toMap())); // ключ—строка
+    await _box!
+        .put(item.id.toString(), jsonEncode(item.toMap())); // ключ—строка
   }
 
   Future<void> saveAll(List<NotificationItem> items) async {
@@ -61,15 +62,11 @@ class NotificationStorage {
   }
 
   List<NotificationItem> getUpcoming() {
-    return getAll()
-        .where((item) => !item.isArchived)
-        .toList();
+    return getAll().where((item) => !item.isArchived).toList();
   }
 
   List<NotificationItem> getArchived() {
-    return getAll()
-        .where((item) => item.isArchived)
-        .toList();
+    return getAll().where((item) => item.isArchived).toList();
   }
 
   Future<void> archive(int id) async {

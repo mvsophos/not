@@ -27,8 +27,19 @@ class _ArchivedPageState extends State<ArchivedPage> {
 
   String _formatDateTime(DateTime dt) {
     final months = [
-      '', 'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+      '',
+      'янв',
+      'фев',
+      'мар',
+      'апр',
+      'май',
+      'июн',
+      'июл',
+      'авг',
+      'сен',
+      'окт',
+      'ноя',
+      'дек',
     ];
     return '${dt.day} ${months[dt.month]} ${dt.year}, ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
@@ -100,9 +111,12 @@ class _ArchivedPageState extends State<ArchivedPage> {
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: item.isRead ? Colors.green : Colors.orange,
+                      backgroundColor:
+                          item.isRead ? Colors.green : Colors.orange,
                       child: Icon(
-                        item.isRead ? Icons.check_circle : Icons.notification_important,
+                        item.isRead
+                            ? Icons.check_circle
+                            : Icons.notification_important,
                         color: Colors.white,
                       ),
                     ),
@@ -121,12 +135,14 @@ class _ArchivedPageState extends State<ArchivedPage> {
                         if (item.isRead)
                           Text(
                             context.tr('archive_read'),
-                            style: const TextStyle(fontSize: 12, color: Colors.green),
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.green),
                           ),
                         if (!item.isRead)
                           Text(
                             context.tr('archive_unread'),
-                            style: const TextStyle(fontSize: 12, color: Colors.orange),
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.orange),
                           ),
                       ],
                     ),
