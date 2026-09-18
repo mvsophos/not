@@ -7,7 +7,20 @@ import 'package:hive_flutter/hive_flutter.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
-  runApp(const MyApp());
+  await EasyLocalization.ensureInitialized();
+  runApp(
+    EasyLocalization(
+      supportedLocales: const [
+        Locale('en'),
+        Locale('ru')
+      ],
+      fallbackLocale: const Locale('en'),
+      path: 'assets/lang',
+      useOnlyLangCode: true,
+      startLocale: const Locale('en'),
+      child: const MyApp(),
+    )
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -15,20 +28,16 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return EasyLocalization(
-      supportedLocales: const [Locale('en'), Locale('ru')],
-      fallbackLocale: const Locale('en'),
-      path: 'assets/lang',
-      useOnlyLangCode: true,
-      startLocale: const Locale('en'),
-      child: MaterialApp(
+    return MaterialApp(
         debugShowCheckedModeBanner: false,
+        locale: context.locale,
+        supportedLocales: context.supportedLocales,
+        localizationsDelegates: context.localizationDelegates,
         theme: ThemeData(
           colorSchemeSeed: Colors.blue,
           useMaterial3: true,
         ),
         home: const HomePage(),
-      ),
     );
   }
 }

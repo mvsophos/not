@@ -37,6 +37,12 @@ class _ArchivedPageState extends State<ArchivedPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
         title: Text(context.tr('archive_title')),
         actions: [
           if (_archived.isNotEmpty)
