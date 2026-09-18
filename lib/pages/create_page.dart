@@ -22,6 +22,7 @@ class _CreatePageState extends State<CreatePage> {
 
   // Звук
   String _selectedSound = 'default';
+  // ignore: unused_field
   String _soundType = 'default';
   bool _useCustomSound = false;
   String? _customSound;
@@ -348,6 +349,7 @@ class _CreatePageState extends State<CreatePage> {
                       onChanged: (val) {
                         setState(() {
                           _selectedSound = val!;
+                          // ignore: unused_local_variable
                           _soundType = 'built_in';
                         });
                       },

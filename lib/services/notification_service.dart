@@ -90,6 +90,7 @@ class NotificationService {
     // На вебе браузер запросит разрешение при первом показе
   }
 
+  // ignore: unused_element
   Future<void> _showWebNotification(String title, String body) async {
     // На вебе уведомления показываются через браузерный API
     // Для тестирования можно использовать console.log
