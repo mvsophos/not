@@ -15,7 +15,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final NotificationService _service = NotificationService();
-  List<NotificationItem> _upcoming = [];
+  List<NotificationItem> _scheduled = [];
+  List<NotificationItem> _shown = [];
   bool _loading = true;
   bool _isInitialized = false;
 
@@ -100,7 +101,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadNotifications() async {
-    _upcoming = _service.getUpcoming();
+    _scheduled = _service.getScheduled();
+    _shown = _service.getShown();
     setState(() => _loading = false);
   }
 
@@ -185,11 +187,15 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
+    // Объединяем scheduled + shown для отображения
+    final allItems = [..._scheduled, ..._shown];
+
     // Группировка по дате
-    final grouped = <String, List<NotificationItem>>{};
-    for (final item in _upcoming) {
+    final grouped = <String, List<_GroupedItem>>{};
+    for (final item in allItems) {
       final dateKey = _formatDate(item.scheduledAt);
-      grouped.putIfAbsent(dateKey, () => []).add(item);
+      final isShown = _shown.contains(item);
+      grouped.putIfAbsent(dateKey, () => []).add(_GroupedItem(item, isShown));
     }
 
     return Scaffold(
@@ -219,7 +225,7 @@ class _HomePageState extends State<HomePage> {
         onRefresh: _refresh,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : _upcoming.isEmpty
+            : allItems.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -254,9 +260,10 @@ class _HomePageState extends State<HomePage> {
                         children: [
                           // Лейбл даты
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 16, 16, 4),
                             child: Text(
-                              _formatDateLabel(items.first.scheduledAt),
+                              _formatDateLabel(items.first.item.scheduledAt),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -265,9 +272,11 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           // Карточки
-                          ...items.map((item) {
-                            final isPast =
-                                item.scheduledAt.isBefore(DateTime.now());
+                          ...items.map((groupedItem) {
+                            final item = groupedItem.item;
+                            final isShown = groupedItem.isShown;
+                            final isPast = item.scheduledAt
+                                .isBefore(DateTime.now());
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -275,7 +284,12 @@ class _HomePageState extends State<HomePage> {
                               ),
                               child: _NotificationCard(
                                 item: item,
+                                isShown: isShown,
                                 isPast: isPast,
+                                onMarkRead: () async {
+                                  await _service.markAsRead(item.id);
+                                  _loadNotifications();
+                                },
                                 onDelete: () async {
                                   await _service.deleteNotification(item.id);
                                   _loadNotifications();
@@ -288,23 +302,38 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _navigateToCreate,
-        icon: const Icon(Icons.add),
-        label: Text(context.tr('home_create')),
+      floatingActionButton: Badge(
+        label: _shown.isNotEmpty
+            ? Text(_shown.length.toString())
+            : const Text(''),
+        child: FloatingActionButton.extended(
+          onPressed: _navigateToCreate,
+          icon: const Icon(Icons.add),
+          label: Text(context.tr('home_create')),
+        ),
       ),
     );
   }
 }
 
+class _GroupedItem {
+  final NotificationItem item;
+  final bool isShown;
+  _GroupedItem(this.item, this.isShown);
+}
+
 class _NotificationCard extends StatelessWidget {
   final NotificationItem item;
+  final bool isShown;
   final bool isPast;
+  final VoidCallback onMarkRead;
   final VoidCallback onDelete;
 
   const _NotificationCard({
     required this.item,
+    required this.isShown,
     required this.isPast,
+    required this.onMarkRead,
     required this.onDelete,
   });
 
@@ -312,7 +341,7 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: isPast ? 0 : 1,
-      color: isPast ? Colors.orange[50] : null,
+      color: isShown ? Colors.orange[50] : null,
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: () {
@@ -342,7 +371,24 @@ class _NotificationCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Время слева
+              // Галочка "Прочитано" слева
+              InkWell(
+                onTap: onMarkRead,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    isShown
+                        ? Icons.check_box_outline_blank
+                        : Icons.check_box_outline_blank,
+                    color: isShown
+                        ? Colors.orange[700]
+                        : Colors.blue[700],
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Время
               SizedBox(
                 width: 48,
                 child: Text(
@@ -351,7 +397,9 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: isPast ? Colors.orange[700] : Colors.blue[700],
+                    color: isShown
+                        ? Colors.orange[700]
+                        : (isPast ? Colors.orange[700] : Colors.blue[700]),
                   ),
                 ),
               ),
@@ -363,7 +411,8 @@ class _NotificationCard extends StatelessWidget {
                   children: [
                     Text(
                       item.title.isEmpty ||
-                              item.title == context.tr('create_name_hint')
+                              item.title ==
+                                  context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                       style: const TextStyle(
@@ -404,7 +453,9 @@ class _NotificationCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             context.tr('home_repeat',
-                                args: [item.repeatIntervalMinutes.toString()]),
+                                namedArgs: {
+                                  'n': item.repeatIntervalMinutes.toString()
+                                }),
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.green[700],
@@ -433,7 +484,8 @@ class _NotificationCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
+                icon:
+                    Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
               ),
             ],
           ),

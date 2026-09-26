@@ -75,5 +75,11 @@
   "vibration_long": "Long",
   "vibration_double": "Double",
   "vibration_triple": "Triple",
-  "vibration_custom": "Custom"
+  "vibration_custom": "Custom",
+  "archive_mark_unread": "Mark unread",
+  "archive_cleanup": "Clean old",
+  "archive_cleanup_confirm": "Clean notifications older than 7 days?",
+  "archive_cleanup_content": "All archived notifications older than 7 days will be deleted permanently",
+  "archive_cleaned": "Old notifications cleaned",
+  "archive_archived_on": "Archived: {date}"
 }

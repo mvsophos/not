@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:notification_manager/models/notification_item.dart';
+import 'package:notification_manager/utils/app_constants.dart';
 
 class NotificationStorage {
   static const String _boxName = 'notifications';
@@ -65,8 +66,48 @@ class NotificationStorage {
     return getAll().where((item) => !item.isArchived).toList();
   }
 
+  /// Scheduled: время ещё не пришло, не прочитано, не в архиве
+  List<NotificationItem> getScheduled() {
+    final now = DateTime.now();
+    return getAll().where((item) {
+      return item.scheduledAt.isAfter(now) &&
+          !item.isRead &&
+          !item.isArchived;
+    }).toList();
+  }
+
+  /// Shown: время пришло, не прочитано, не в архиве
+  List<NotificationItem> getShown() {
+    final now = DateTime.now();
+    return getAll().where((item) {
+      return (item.scheduledAt.isBefore(now) ||
+              item.scheduledAt.isAtSameMomentAs(now)) &&
+          !item.isRead &&
+          !item.isArchived;
+    }).toList();
+  }
+
   List<NotificationItem> getArchived() {
     return getAll().where((item) => item.isArchived).toList();
+  }
+
+  /// Expired: в архиве и старше autoDeleteDays
+  List<NotificationItem> getExpired() {
+    final cutoff =
+        DateTime.now().subtract(Duration(days: AppConstants.autoDeleteDays));
+    return getAll().where((item) {
+      return item.isArchived &&
+          item.archivedAt != null &&
+          item.archivedAt!.isBefore(cutoff);
+    }).toList();
+  }
+
+  /// Метод очистки просроченных
+  Future<void> deleteExpired() async {
+    final expired = getExpired();
+    for (final item in expired) {
+      await _box!.delete(item.id.toString());
+    }
   }
 
   Future<void> archive(int id) async {

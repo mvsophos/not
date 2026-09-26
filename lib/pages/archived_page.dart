@@ -20,7 +20,7 @@ class _ArchivedPageState extends State<ArchivedPage> {
     _loadArchived();
   }
 
-  Future<void> _loadArchived() async {
+  void _loadArchived() {
     _archived = _service.getArchived();
     setState(() {});
   }
@@ -44,6 +44,38 @@ class _ArchivedPageState extends State<ArchivedPage> {
     return '${dt.day} ${months[dt.month]} ${dt.year}, ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 
+  Future<void> _cleanupOld() async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('archive_cleanup_confirm')),
+        content: Text(context.tr('archive_cleanup_content')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(context.tr('archive_cancel')),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _service.cleanupExpired();
+              _loadArchived();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.tr('archive_cleaned')),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            },
+            child: Text(context.tr('archive_clear')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -56,7 +88,12 @@ class _ArchivedPageState extends State<ArchivedPage> {
         ),
         title: Text(context.tr('archive_title')),
         actions: [
-          if (_archived.isNotEmpty)
+          if (_archived.isNotEmpty) ...[
+            IconButton(
+              icon: const Icon(Icons.delete_sweep, color: Colors.red),
+              onPressed: _cleanupOld,
+              tooltip: context.tr('archive_cleanup'),
+            ),
             IconButton(
               icon: const Icon(Icons.delete_sweep, color: Colors.white),
               onPressed: () {
@@ -86,6 +123,7 @@ class _ArchivedPageState extends State<ArchivedPage> {
               },
               tooltip: context.tr('archive_clear'),
             ),
+          ],
         ],
       ),
       body: _archived.isEmpty
@@ -132,6 +170,13 @@ class _ArchivedPageState extends State<ArchivedPage> {
                       children: [
                         const SizedBox(height: 4),
                         Text(_formatDateTime(item.scheduledAt)),
+                        if (item.archivedAt != null)
+                          Text(
+                            context.tr('archive_archived_on',
+                                args: [_formatDateTime(item.archivedAt!)]),
+                            style: const TextStyle(
+                                fontSize: 11, color: Colors.grey),
+                          ),
                         if (item.isRead)
                           Text(
                             context.tr('archive_read'),
@@ -146,12 +191,44 @@ class _ArchivedPageState extends State<ArchivedPage> {
                           ),
                       ],
                     ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      onPressed: () async {
-                        await _service.deleteNotification(item.id);
-                        _loadArchived();
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'delete') {
+                          _service.deleteNotification(item.id).then((_) {
+                            _loadArchived();
+                          });
+                        } else if (value == 'mark_unread') {
+                          _service.markAsUnread(item.id).then((_) {
+                            _loadArchived();
+                          });
+                        }
                       },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'mark_unread',
+                          child: Row(
+                            children: [
+                              Icon(Icons.check_box_outline_blank,
+                                  size: 20, color: Colors.orange),
+                              const SizedBox(width: 8),
+                              Text(context.tr('archive_mark_unread')),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete,
+                                  size: 20, color: Colors.red),
+                              const SizedBox(width: 8),
+                              Text(context.tr('home_delete')),
+                            ],
+                          ),
+                        ),
+                      ],
+                      icon:
+                          Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
                     ),
                   ),
                 );

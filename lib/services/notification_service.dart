@@ -102,15 +102,16 @@ class NotificationService {
 
     for (final item in upcoming) {
       if (!item.isRead && item.scheduledAt.isBefore(now)) {
-        // Показываем уведомление (на вебе — через браузер)
-        if (item.repeatEnabled && item.repeatIntervalMinutes >= 1) {
-          final nextTime = item.scheduledAt.add(
-            Duration(minutes: item.repeatIntervalMinutes),
-          );
-          final updated = item.copyWith(scheduledAt: nextTime);
-          await _storage.save(updated);
-        } else {
-          await archiveNotification(item.id);
+        if (now.difference(item.scheduledAt).inSeconds >= 5) {
+          if (item.repeatEnabled && item.repeatIntervalMinutes >= 1) {
+            final nextTime = item.scheduledAt.add(
+              Duration(minutes: item.repeatIntervalMinutes),
+            );
+            final updated = item.copyWith(scheduledAt: nextTime);
+            await _storage.save(updated);
+          } else {
+            await archiveNotification(item.id);
+          }
         }
       }
     }
@@ -124,7 +125,8 @@ class NotificationService {
 
     for (final item in upcoming) {
       if (!item.isRead && item.scheduledAt.isBefore(now)) {
-        if (now.difference(item.scheduledAt).inMinutes >= 1) {
+        // Буфер 5 секунд чтобы не перехватить уведомление пока оно показывается
+        if (now.difference(item.scheduledAt).inSeconds >= 5) {
           if (item.repeatEnabled && item.repeatIntervalMinutes >= 1) {
             final nextTime = item.scheduledAt.add(
               Duration(minutes: item.repeatIntervalMinutes),
@@ -282,9 +284,34 @@ class NotificationService {
     _nativeCheckTimer = null;
   }
 
+  /// Перемещает в архив (отметка прочитанным)
   Future<void> markAsRead(int id) async {
-    await _storage.markAsRead(id);
-    await cancelScheduled(id);
+    final item = _storage.getById(id);
+    if (item != null) {
+      final updated = item.copyWith(
+        isRead: true,
+        isArchived: true,
+        archivedAt: DateTime.now(),
+      );
+      await _storage.save(updated);
+      // НЕ отменяем повтор — повторяющиеся продолжают работать
+      if (!item.repeatEnabled) {
+        await cancelScheduled(id);
+      }
+    }
+  }
+
+  /// Возвращает из архива (отметка «не прочитано»)
+  Future<void> markAsUnread(int id) async {
+    final item = _storage.getById(id);
+    if (item != null) {
+      final updated = item.copyWith(
+        isRead: false,
+        isArchived: false,
+        archivedAt: null,
+      );
+      await _storage.save(updated);
+    }
   }
 
   Future<void> archiveNotification(int id) async {
@@ -297,8 +324,14 @@ class NotificationService {
     await _storage.delete(id);
   }
 
+  Future<void> cleanupExpired() async {
+    await _storage.deleteExpired();
+  }
+
   List<NotificationItem> getUpcoming() => _storage.getUpcoming();
   List<NotificationItem> getArchived() => _storage.getArchived();
+  List<NotificationItem> getScheduled() => _storage.getScheduled();
+  List<NotificationItem> getShown() => _storage.getShown();
 
   Future<void> checkUnreadNotifications() async {
     final now = DateTime.now();
@@ -306,7 +339,7 @@ class NotificationService {
 
     for (final item in upcoming) {
       if (!item.isRead && item.scheduledAt.isBefore(now)) {
-        if (now.difference(item.scheduledAt).inMinutes >= 1) {
+        if (now.difference(item.scheduledAt).inSeconds >= 5) {
           if (item.repeatEnabled && item.repeatIntervalMinutes >= 1) {
             final nextTime = item.scheduledAt.add(
               Duration(minutes: item.repeatIntervalMinutes),

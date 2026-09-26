@@ -5,10 +5,13 @@ class NotificationItem {
   final DateTime scheduledAt;
   final bool repeatEnabled;
   final int repeatIntervalMinutes;
-  final bool isRead;
-  final bool isArchived;
-  final DateTime createdAt;
-  final DateTime? lastShownAt;
+  // Статус
+  final bool isShown;       // уведомление уже показано в шторке
+  final bool isRead;        // пользователь прочитал
+  final bool isArchived;    // перемещено в архив
+  final DateTime? archivedAt; // когда перемещено в архив
+  final DateTime createdAt; // когда создано
+  final DateTime? lastShownAt; // когда последний раз показано
 
   // Звук
   final String soundName;
@@ -26,8 +29,10 @@ class NotificationItem {
     required this.scheduledAt,
     this.repeatEnabled = false,
     this.repeatIntervalMinutes = 1,
+    this.isShown = false,
     this.isRead = false,
     this.isArchived = false,
+    this.archivedAt,
     required this.createdAt,
     this.lastShownAt,
     this.soundName = 'default',
@@ -45,8 +50,10 @@ class NotificationItem {
       'scheduledAt': scheduledAt.millisecondsSinceEpoch,
       'repeatEnabled': repeatEnabled,
       'repeatIntervalMinutes': repeatIntervalMinutes,
+      'isShown': isShown,
       'isRead': isRead,
       'isArchived': isArchived,
+      'archivedAt': archivedAt?.millisecondsSinceEpoch,
       'createdAt': createdAt.millisecondsSinceEpoch,
       'lastShownAt': lastShownAt?.millisecondsSinceEpoch,
       'soundName': soundName,
@@ -72,8 +79,12 @@ class NotificationItem {
           DateTime.fromMillisecondsSinceEpoch(map['scheduledAt'] as int),
       repeatEnabled: map['repeatEnabled'] as bool,
       repeatIntervalMinutes: map['repeatIntervalMinutes'] as int,
+      isShown: map['isShown'] as bool? ?? false,
       isRead: map['isRead'] as bool,
       isArchived: map['isArchived'] as bool,
+      archivedAt: map['archivedAt'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['archivedAt'] as int)
+          : null,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int),
       lastShownAt: map['lastShownAt'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['lastShownAt'] as int)
@@ -88,8 +99,10 @@ class NotificationItem {
 
   NotificationItem copyWith({
     DateTime? scheduledAt,
+    bool? isShown,
     bool? isRead,
     bool? isArchived,
+    DateTime? archivedAt,
     DateTime? lastShownAt,
     String? soundName,
     String? soundType,
@@ -104,8 +117,10 @@ class NotificationItem {
       scheduledAt: scheduledAt ?? this.scheduledAt,
       repeatEnabled: repeatEnabled,
       repeatIntervalMinutes: repeatIntervalMinutes,
+      isShown: isShown ?? this.isShown,
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,
+      archivedAt: archivedAt ?? this.archivedAt,
       createdAt: createdAt,
       lastShownAt: lastShownAt ?? this.lastShownAt,
       soundName: soundName ?? this.soundName,

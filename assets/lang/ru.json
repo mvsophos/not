@@ -75,5 +75,11 @@
   "vibration_long": "Длинная",
   "vibration_double": "Двойная",
   "vibration_triple": "Тройная",
-  "vibration_custom": "Кастомная"
+  "vibration_custom": "Кастомная",
+  "archive_mark_unread": "Не прочитано",
+  "archive_cleanup": "Очистить старые",
+  "archive_cleanup_confirm": "Очистить уведомления старше 7 дней?",
+  "archive_cleanup_content": "Все архивные уведомления старше 7 дней будут удалены навсегда",
+  "archive_cleaned": "Старые уведомления очищены",
+  "archive_archived_on": "В архиве: {date}"
 }
