@@ -1,8 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:notification_manager/services/notification_service.dart';
-import 'package:notification_manager/utils/app_constants.dart';
-import 'package:notification_manager/utils/notification_assets.dart';
+import 'package:secretary_bird/services/notification_service.dart';
+import 'package:secretary_bird/utils/app_constants.dart';
+import 'package:secretary_bird/utils/notification_assets.dart';
 
 class CreatePage extends StatefulWidget {
   const CreatePage({super.key});
@@ -163,7 +163,7 @@ class _CreatePageState extends State<CreatePage> {
         title: Text(context.tr('create_title')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.check, color: Colors.white),
+            icon: const Icon(Icons.check, color: Colors.blue),
             onPressed: _save,
             tooltip: context.tr('create_save'),
           ),

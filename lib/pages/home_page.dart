@@ -1,10 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:notification_manager/models/notification_item.dart';
-import 'package:notification_manager/services/notification_service.dart';
-import 'package:notification_manager/pages/create_page.dart';
-import 'package:notification_manager/pages/archived_page.dart';
-import 'package:notification_manager/pages/about_page.dart';
+import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/services/notification_service.dart';
+import 'package:secretary_bird/pages/create_page.dart';
+import 'package:secretary_bird/pages/archived_page.dart';
+import 'package:secretary_bird/pages/about_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -199,6 +199,8 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Scaffold(
+      floatingActionButtonLocation:
+          FloatingActionButtonLocation.endDocked,
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:notification_manager/services/notification_service.dart';
+import 'package:secretary_bird/services/notification_service.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});

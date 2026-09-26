@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:notification_manager/models/notification_item.dart';
-import 'package:notification_manager/storage/notification_storage.dart';
-import 'package:notification_manager/storage/settings_storage.dart';
+import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/storage/notification_storage.dart';
+import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 

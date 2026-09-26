@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:notification_manager/models/notification_item.dart';
-import 'package:notification_manager/utils/app_constants.dart';
+import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/utils/app_constants.dart';
 
 class NotificationStorage {
   static const String _boxName = 'notifications';
