@@ -1,14 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
+import 'package:secretary_bird/utils/app_theme_config.dart';
 
 class AboutPage extends StatefulWidget {
   final VoidCallback onThemeChanged;
-  final bool isDark;
+  final AppThemeColor themeColor;
   const AboutPage({
     super.key,
     required this.onThemeChanged,
-    required this.isDark,
+    required this.themeColor,
   });
 
   @override
@@ -37,7 +38,7 @@ class _AboutPageState extends State<AboutPage> {
     if (mounted) setState(() {});
   }
 
-  void _toggleTheme() {
+  void _cycleTheme() {
     widget.onThemeChanged();
   }
 
@@ -63,18 +64,40 @@ class _AboutPageState extends State<AboutPage> {
             onChanged: _toggleExactAlarm,
           ),
           const Divider(),
-          SwitchListTile(
-            secondary: Icon(
-              widget.isDark ? Icons.dark_mode : Icons.light_mode,
+          // Переключатель цветовой темы
+          ListTile(
+            leading: Icon(AppThemeConfig.getIcon(widget.themeColor)),
+            title: Text(context.tr('about_theme_color')),
+            subtitle: Text(context.tr('about_theme_current', args: [
+              AppThemeConfig.getName(widget.themeColor),
+            ])),
+            onTap: _cycleTheme,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Индикатор текущей темы
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _getThemeColor(),
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Стрелка для прокрутки
+                const Icon(Icons.chevron_right, color: Colors.grey),
+              ],
             ),
-            title: Text(context.tr('about_dark_theme')),
-            subtitle: Text(
-              widget.isDark
-                  ? context.tr('about_dark_on')
-                  : context.tr('about_dark_off'),
+          ),
+          // Подсказка о переключении
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              context.tr('about_theme_hint'),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
-            value: widget.isDark,
-            onChanged: (_) => _toggleTheme(),
           ),
           const Divider(),
           ListTile(
@@ -110,5 +133,16 @@ class _AboutPageState extends State<AboutPage> {
         ],
       ),
     );
+  }
+
+  Color _getThemeColor() {
+    switch (widget.themeColor) {
+      case AppThemeColor.blue:
+        return Colors.blue;
+      case AppThemeColor.dark:
+        return Colors.grey[800]!;
+      case AppThemeColor.orange:
+        return Colors.orange;
+    }
   }
 }

@@ -6,15 +6,13 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:secretary_bird/main.dart';
+import 'package:secretary_bird/utils/app_theme_config.dart';
 
 void main() {
   testWidgets('App loads successfully', (WidgetTester tester) async {
-    await tester.pumpWidget(MyApp(useDarkTheme: false));
+    await tester.pumpWidget(MyApp(themeColor: AppThemeColor.blue));
     await tester.pumpAndSettle();
-
-    // Verify that the app name is displayed
     expect(find.text('Notification Manager'), findsOneWidget);
   });
 }

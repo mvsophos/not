@@ -5,11 +5,16 @@ import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/pages/create_page.dart';
 import 'package:secretary_bird/pages/archived_page.dart';
 import 'package:secretary_bird/pages/about_page.dart';
+import 'package:secretary_bird/utils/app_theme_config.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onThemeChanged;
-  final bool isDark;
-  const HomePage({super.key, required this.onThemeChanged, required this.isDark});
+  final AppThemeColor themeColor;
+  const HomePage({
+    super.key,
+    required this.onThemeChanged,
+    required this.themeColor,
+  });
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -135,7 +140,7 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(
         builder: (_) => AboutPage(
           onThemeChanged: widget.onThemeChanged,
-          isDark: widget.isDark,
+          themeColor: widget.themeColor,
         ),
       ),
     );
