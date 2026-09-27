@@ -187,10 +187,8 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // Объединяем scheduled + shown для отображения
     final allItems = [..._scheduled, ..._shown];
 
-    // Группировка по дате
     final grouped = <String, List<_GroupedItem>>{};
     for (final item in allItems) {
       final dateKey = _formatDate(item.scheduledAt);
@@ -249,59 +247,97 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: grouped.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 4),
-                    itemBuilder: (context, groupIndex) {
-                      final dateKey = grouped.keys.toList()[groupIndex];
-                      final items = grouped[dateKey]!;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Лейбл даты
-                          Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                            child: Text(
-                              _formatDateLabel(items.first.item.scheduledAt),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey[600],
-                              ),
+                : Column(
+                    children: [
+                      if (_shown.isNotEmpty)
+                        Container(
+                          width: double.infinity,
+                          color: Colors.orange[50],
+                          child: ListTile(
+                            leading: const Icon(Icons.check_circle,
+                                color: Colors.orange),
+                            title: Text(
+                              context.tr('home_archive_all'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600),
                             ),
+                            subtitle: Text(
+                              context.tr('home_archive_all_count',
+                                  namedArgs: {
+                                    'n': _shown.length.toString()
+                                  }),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            onTap: () async {
+                              await _service.archiveAllShown();
+                              _loadNotifications();
+                            },
                           ),
-                          // Карточки
-                          ...items.map((groupedItem) {
-                            final item = groupedItem.item;
-                            final isShown = groupedItem.isShown;
-                            final isPast = item.scheduledAt
-                                .isBefore(DateTime.now());
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 2,
-                              ),
-                              child: _NotificationCard(
-                                item: item,
-                                isShown: isShown,
-                                isPast: isPast,
-                                onMarkRead: () async {
-                                  await _service.markAsRead(item.id);
-                                  _loadNotifications();
-                                },
-                                onDelete: () async {
-                                  await _service.deleteNotification(item.id);
-                                  _loadNotifications();
-                                },
-                              ),
+                        ),
+                      Expanded(
+                        child: ListView.separated(
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: grouped.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 4),
+                          itemBuilder: (context, groupIndex) {
+                            final dateKey =
+                                grouped.keys.toList()[groupIndex];
+                            final items = grouped[dateKey]!;
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      16, 16, 16, 4),
+                                  child: Text(
+                                    _formatDateLabel(
+                                        items.first.item.scheduledAt),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                ),
+                                ...items.map((groupedItem) {
+                                  final item = groupedItem.item;
+                                  final isShown = groupedItem.isShown;
+                                  final isPast = item.scheduledAt
+                                      .isBefore(DateTime.now());
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 2,
+                                    ),
+                                    child: _NotificationCard(
+                                      item: item,
+                                      isShown: isShown,
+                                      isPast: isPast,
+                                      onArchive: () async {
+                                        await _service.archiveOneTime(item.id);
+                                        _loadNotifications();
+                                      },
+                                      onReload: () async {
+                                        await _service.reloadNotification(item.id);
+                                        _loadNotifications();
+                                      },
+                                      onDelete: () async {
+                                        await _service
+                                            .deleteNotification(item.id);
+                                        _loadNotifications();
+                                      },
+                                    ),
+                                  );
+                                }),
+                              ],
                             );
-                          }),
-                        ],
-                      );
-                    },
+                          },
+                        ),
+                      ),
+                    ],
                   ),
       ),
       floatingActionButton: Badge(
@@ -328,14 +364,16 @@ class _NotificationCard extends StatelessWidget {
   final NotificationItem item;
   final bool isShown;
   final bool isPast;
-  final VoidCallback onMarkRead;
+  final VoidCallback onArchive;
+  final VoidCallback onReload;
   final VoidCallback onDelete;
 
   const _NotificationCard({
     required this.item,
     required this.isShown,
     required this.isPast,
-    required this.onMarkRead,
+    required this.onArchive,
+    required this.onReload,
     required this.onDelete,
   });
 
@@ -373,18 +411,18 @@ class _NotificationCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Галочка "Прочитано" слева
+              // Кнопка: галочка для одноразовых, reload для регулярных
               InkWell(
-                onTap: onMarkRead,
+                onTap: item.hasRepeat ? onReload : onArchive,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Icon(
-                    isShown
-                        ? Icons.check_box_outline_blank
+                    item.hasRepeat
+                        ? Icons.refresh
                         : Icons.check_box_outline_blank,
-                    color: isShown
-                        ? Colors.orange[700]
-                        : Colors.blue[700],
+                    color: item.hasRepeat
+                        ? Colors.blue[700]
+                        : Colors.orange[700],
                     size: 22,
                   ),
                 ),
@@ -446,21 +484,40 @@ class _NotificationCard extends StatelessWidget {
                           fontStyle: FontStyle.italic,
                         ),
                       ),
-                    if (item.repeatEnabled) ...[
+                    // Инфо о повторе
+                    if (item.hasRepeat) ...[
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.repeat,
-                              size: 12, color: Colors.green[700]),
+                          Icon(Icons.schedule,
+                              size: 12, color: Colors.blue[700]),
                           const SizedBox(width: 4),
                           Text(
-                            context.tr('home_repeat',
+                            context.tr('home_repeat_regular'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.blue[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    // Инфо о спаме
+                    if (item.hasSpam) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(Icons.campaign,
+                              size: 12, color: Colors.red[700]),
+                          const SizedBox(width: 4),
+                          Text(
+                            context.tr('home_spam',
                                 namedArgs: {
                                   'n': item.repeatIntervalMinutes.toString()
                                 }),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.green[700],
+                              color: Colors.red[700],
                             ),
                           ),
                         ],

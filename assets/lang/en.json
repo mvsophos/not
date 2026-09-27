@@ -81,5 +81,22 @@
   "archive_cleanup_confirm": "Clean notifications older than 7 days?",
   "archive_cleanup_content": "All archived notifications older than 7 days will be deleted permanently",
   "archive_cleaned": "Old notifications cleaned",
-  "archive_archived_on": "Archived: {date}"
+  "archive_archived_on": "Archived: {date}",
+  "home_archive_all": "Archive all shown",
+  "home_archive_all_count": "{n} unread notification(s)",
+  "home_repeat_regular": "Regular repeat",
+  "home_spam": "Spam every {n} min",
+  "create_repeat_type": "Repeat type",
+  "create_repeat_none": "One-time",
+  "create_repeat_daily": "Daily",
+  "create_repeat_weekly": "Weekly",
+  "create_repeat_monthly": "Monthly",
+  "create_repeat_custom": "Custom",
+  "create_repeat_value": "Value",
+  "create_repeat_unit": "Unit",
+  "create_unit_days": "Days",
+  "create_unit_weeks": "Weeks",
+  "create_unit_months": "Months",
+  "create_spam_title": "Spam (reminder if unread)",
+  "create_spam_desc": "Send reminder every N minutes if not read"
 }

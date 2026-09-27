@@ -1,17 +1,42 @@
+/// Тип регулярного повтора
+enum RepeatType {
+  none,     // одноразовое
+  daily,    // ежедневно
+  weekly,   // еженедельно
+  monthly,  // ежемесячно
+  custom,   // своё значение
+}
+
+/// Единицы для custom-повтора
+enum RepeatUnit {
+  days,
+  weeks,
+  months,
+}
+
 class NotificationItem {
   final int id;
   final String title;
   final String body;
   final DateTime scheduledAt;
-  final bool repeatEnabled;
+
+  // Тип регулярного повтора
+  final RepeatType repeatType;
+  // Единицы для custom-повтора (days/weeks/months)
+  final RepeatUnit customRepeatUnit;
+  // Значение для custom-повтора (например, 2 недели)
+  final int customRepeatValue;
+
+  // Интервал повтора (спам) — каждые N минут, если не прочитано
   final int repeatIntervalMinutes;
+
   // Статус
-  final bool isShown;       // уведомление уже показано в шторке
-  final bool isRead;        // пользователь прочитал
-  final bool isArchived;    // перемещено в архив
-  final DateTime? archivedAt; // когда перемещено в архив
-  final DateTime createdAt; // когда создано
-  final DateTime? lastShownAt; // когда последний раз показано
+  final bool isShown;
+  final bool isRead;
+  final bool isArchived;
+  final DateTime? archivedAt;
+  final DateTime createdAt;
+  final DateTime? lastShownAt;
 
   // Звук
   final String soundName;
@@ -27,8 +52,10 @@ class NotificationItem {
     required this.title,
     required this.body,
     required this.scheduledAt,
-    this.repeatEnabled = false,
-    this.repeatIntervalMinutes = 1,
+    this.repeatType = RepeatType.none,
+    this.customRepeatUnit = RepeatUnit.weeks,
+    this.customRepeatValue = 1,
+    this.repeatIntervalMinutes = 0,
     this.isShown = false,
     this.isRead = false,
     this.isArchived = false,
@@ -42,13 +69,21 @@ class NotificationItem {
     this.vibrationPattern = const [100, 500],
   });
 
+  /// Быстрая проверка: есть ли регулярный повтор
+  bool get hasRepeat => repeatType != RepeatType.none;
+
+  /// Быстрая проверка: включён ли спам
+  bool get hasSpam => repeatIntervalMinutes > 0;
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'title': title,
       'body': body,
       'scheduledAt': scheduledAt.millisecondsSinceEpoch,
-      'repeatEnabled': repeatEnabled,
+      'repeatType': repeatType.name,
+      'customRepeatUnit': customRepeatUnit.name,
+      'customRepeatValue': customRepeatValue,
       'repeatIntervalMinutes': repeatIntervalMinutes,
       'isShown': isShown,
       'isRead': isRead,
@@ -71,14 +106,27 @@ class NotificationItem {
       vibrationPattern = pattern.map((e) => e as int).toList();
     }
 
+    // Парсим строковые enum-ы
+    final repeatTypeName = map['repeatType'] as String? ?? 'none';
+    final repeatUnitName = map['customRepeatUnit'] as String? ?? 'weeks';
+    final repeatUnit = RepeatUnit.values.firstWhere(
+      (e) => e.name == repeatUnitName,
+      orElse: () => RepeatUnit.weeks,
+    );
+
     return NotificationItem(
       id: map['id'] as int,
       title: map['title'] as String,
       body: map['body'] as String,
       scheduledAt:
           DateTime.fromMillisecondsSinceEpoch(map['scheduledAt'] as int),
-      repeatEnabled: map['repeatEnabled'] as bool,
-      repeatIntervalMinutes: map['repeatIntervalMinutes'] as int,
+      repeatType: RepeatType.values.firstWhere(
+        (e) => e.name == repeatTypeName,
+        orElse: () => RepeatType.none,
+      ),
+      customRepeatUnit: repeatUnit,
+      customRepeatValue: map['customRepeatValue'] as int? ?? 1,
+      repeatIntervalMinutes: map['repeatIntervalMinutes'] as int? ?? 0,
       isShown: map['isShown'] as bool? ?? false,
       isRead: map['isRead'] as bool,
       isArchived: map['isArchived'] as bool,
@@ -99,6 +147,10 @@ class NotificationItem {
 
   NotificationItem copyWith({
     DateTime? scheduledAt,
+    RepeatType? repeatType,
+    RepeatUnit? customRepeatUnit,
+    int? customRepeatValue,
+    int? repeatIntervalMinutes,
     bool? isShown,
     bool? isRead,
     bool? isArchived,
@@ -115,8 +167,10 @@ class NotificationItem {
       title: title,
       body: body,
       scheduledAt: scheduledAt ?? this.scheduledAt,
-      repeatEnabled: repeatEnabled,
-      repeatIntervalMinutes: repeatIntervalMinutes,
+      repeatType: repeatType ?? this.repeatType,
+      customRepeatUnit: customRepeatUnit ?? this.customRepeatUnit,
+      customRepeatValue: customRepeatValue ?? this.customRepeatValue,
+      repeatIntervalMinutes: repeatIntervalMinutes ?? this.repeatIntervalMinutes,
       isShown: isShown ?? this.isShown,
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,

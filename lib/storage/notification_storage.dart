@@ -87,6 +87,24 @@ class NotificationStorage {
     }).toList();
   }
 
+  /// Regular (повторяющиеся): не в архиве, не прочитано, с регулярным повтором
+  List<NotificationItem> getRegular() {
+    return getAll().where((item) {
+      return !item.isArchived &&
+          !item.isRead &&
+          item.hasRepeat;
+    }).toList();
+  }
+
+  /// One-time (одноразовые): не в архиве, не прочитано, без регулярного повтора
+  List<NotificationItem> getOneTime() {
+    return getAll().where((item) {
+      return !item.isArchived &&
+          !item.isRead &&
+          !item.hasRepeat;
+    }).toList();
+  }
+
   List<NotificationItem> getArchived() {
     return getAll().where((item) => item.isArchived).toList();
   }

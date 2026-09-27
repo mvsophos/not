@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/utils/app_constants.dart';
 import 'package:secretary_bird/utils/notification_assets.dart';
@@ -17,8 +18,15 @@ class _CreatePageState extends State<CreatePage> {
 
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
-  bool _repeatEnabled = false;
-  double _repeatInterval = 5.0;
+
+  // Тип повтора
+  RepeatType _repeatType = RepeatType.none;
+  RepeatUnit _customRepeatUnit = RepeatUnit.weeks;
+  int _customRepeatValue = 1;
+
+  // Интервал спама (каждые N минут)
+  bool _spamEnabled = false;
+  double _spamInterval = 5.0;
 
   // Звук
   String _selectedSound = 'default';
@@ -111,9 +119,12 @@ class _CreatePageState extends State<CreatePage> {
             : _titleController.text.trim(),
         body: _bodyController.text.trim(),
         scheduledAt: scheduled,
-        repeatEnabled: _repeatEnabled,
-        repeatIntervalMinutes:
-            _repeatEnabled ? _repeatInterval.toInt().clamp(1, 1440) : 1,
+        repeatType: _repeatType,
+        customRepeatUnit: _customRepeatUnit,
+        customRepeatValue: _customRepeatValue,
+        repeatIntervalMinutes: _spamEnabled
+            ? _spamInterval.toInt().clamp(1, 1440)
+            : 0,
         soundName: soundName,
         soundType: soundType,
         vibrationEnabled: _vibrationEnabled,
@@ -243,18 +254,21 @@ class _CreatePageState extends State<CreatePage> {
             ),
             const SizedBox(height: 24),
 
-            // Повтор
+            // Повтор и спам
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Тип повтора
                     Row(
                       children: [
                         Icon(
-                          Icons.repeat,
-                          color: _repeatEnabled ? Colors.green : Colors.grey,
+                          Icons.schedule,
+                          color: _repeatType != RepeatType.none
+                              ? Colors.blue
+                              : Colors.grey,
                           size: 28,
                         ),
                         const SizedBox(width: 12),
@@ -276,14 +290,111 @@ class _CreatePageState extends State<CreatePage> {
                           ),
                         ),
                         Switch(
-                          value: _repeatEnabled,
+                          value: _repeatType != RepeatType.none,
                           onChanged: (val) {
-                            setState(() => _repeatEnabled = val);
+                            setState(() {
+                              _repeatType = val ? RepeatType.weekly : RepeatType.none;
+                            });
                           },
                         ),
                       ],
                     ),
-                    if (_repeatEnabled) ...[
+                    if (_repeatType != RepeatType.none) ...[
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<RepeatType>(
+                        value: _repeatType,
+                        decoration: InputDecoration(
+                          labelText: context.tr('create_repeat_type'),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: RepeatType.values
+                            .where((e) => e != RepeatType.none)
+                            .map((type) {
+                          return DropdownMenuItem(
+                            value: type,
+                            child: Text(context.tr('create_repeat_${type.name}')),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          setState(() => _repeatType = val!);
+                        },
+                      ),
+                      if (_repeatType == RepeatType.custom) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: context.tr('create_repeat_value'),
+                                  border: OutlineInputBorder(),
+                                ),
+                                onChanged: (val) {
+                                  _customRepeatValue = int.tryParse(val) ?? 1;
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: DropdownButtonFormField<RepeatUnit>(
+                                value: _customRepeatUnit,
+                                decoration: InputDecoration(
+                                  labelText: context.tr('create_repeat_unit'),
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: RepeatUnit.values.map((unit) {
+                                  return DropdownMenuItem(
+                                    value: unit,
+                                    child: Text(context.tr('create_unit_${unit.name}')),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  setState(() => _customRepeatUnit = val!);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                    const Divider(),
+                    // Спам
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.campaign,
+                          color: _spamEnabled ? Colors.red : Colors.grey,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('create_spam_title'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                context.tr('create_spam_desc'),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _spamEnabled,
+                          onChanged: (val) {
+                            setState(() => _spamEnabled = val);
+                          },
+                        ),
+                      ],
+                    ),
+                    if (_spamEnabled) ...[
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -292,17 +403,17 @@ class _CreatePageState extends State<CreatePage> {
                           Text(context.tr('create_repeat_every')),
                           Expanded(
                             child: Slider(
-                              value: _repeatInterval,
+                              value: _spamInterval,
                               min: 1,
                               max: 1440,
                               divisions: 1439,
-                              label: '${_repeatInterval.toInt()} мин',
+                              label: '${_spamInterval.toInt()} мин',
                               onChanged: (val) {
-                                setState(() => _repeatInterval = val);
+                                setState(() => _spamInterval = val);
                               },
                             ),
                           ),
-                          Text('${_repeatInterval.toInt()} мин'),
+                          Text('${_spamInterval.toInt()} мин'),
                         ],
                       ),
                     ],

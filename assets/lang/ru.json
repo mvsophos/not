@@ -81,5 +81,22 @@
   "archive_cleanup_confirm": "Очистить уведомления старше 7 дней?",
   "archive_cleanup_content": "Все архивные уведомления старше 7 дней будут удалены навсегда",
   "archive_cleaned": "Старые уведомления очищены",
-  "archive_archived_on": "В архиве: {date}"
+  "archive_archived_on": "В архиве: {date}",
+  "home_archive_all": "Архивировать все",
+  "home_archive_all_count": "{n} непрочитанное(ых)",
+  "home_repeat_regular": "Регулярный повтор",
+  "home_spam": "Спам каждые {n} мин",
+  "create_repeat_type": "Тип повтора",
+  "create_repeat_none": "Одноразовое",
+  "create_repeat_daily": "Ежедневно",
+  "create_repeat_weekly": "Еженедельно",
+  "create_repeat_monthly": "Ежемесячно",
+  "create_repeat_custom": "Своё значение",
+  "create_repeat_value": "Значение",
+  "create_repeat_unit": "Единица",
+  "create_unit_days": "Дни",
+  "create_unit_weeks": "Недели",
+  "create_unit_months": "Месяцы",
+  "create_spam_title": "Спам (напоминание если не прочитано)",
+  "create_spam_desc": "Отправлять напоминание каждые N минут, если не прочитано"
 }
