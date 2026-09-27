@@ -1,15 +1,17 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/app_language_config.dart';
 
 class SettingsStorage {
   static const String _boxName = 'settings';
   static const String _exactAlarmKey = 'use_exact_alarm';
   static const String _themeColorKey = 'theme_color';
+  static const String _languageKey = 'app_language';
 
-  Box<dynamic>? _box;
+  Box? _box;
 
   Future<void> init() async {
-    _box = await Hive.openBox<dynamic>(_boxName);
+    _box = await Hive.openBox(_boxName);
   }
 
   /// По умолчанию — неточный режим: работает всегда, без разрешений.
@@ -31,5 +33,18 @@ class SettingsStorage {
 
   Future<void> setThemeColor(AppThemeColor value) async {
     await _box?.put(_themeColorKey, value.name);
+  }
+
+  /// Язык приложения: по умолчанию — английский
+  AppLanguage get language {
+    final name = _box?.get(_languageKey, defaultValue: 'en') ?? 'en';
+    return AppLanguage.values.firstWhere(
+      (e) => e.name == name,
+      orElse: () => AppLanguage.en,
+    );
+  }
+
+  Future<void> setLanguage(AppLanguage value) async {
+    await _box?.put(_languageKey, value.name);
   }
 }

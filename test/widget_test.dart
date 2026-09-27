@@ -8,10 +8,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:secretary_bird/main.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/app_language_config.dart';
 
 void main() {
   testWidgets('App loads successfully', (WidgetTester tester) async {
-    await tester.pumpWidget(MyApp(themeColor: AppThemeColor.blue));
+    await tester.pumpWidget(MyApp(
+      themeColor: AppThemeColor.blue,
+      language: AppLanguage.en,
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Notification Manager'), findsOneWidget);
   });

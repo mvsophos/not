@@ -3,33 +3,43 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:secretary_bird/pages/home_page.dart';
 import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/app_language_config.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
 
-  // Загружаем темы перед запуском
+  // Загружаем темы и языки перед запуском
   await AppThemeConfig.loadAllThemes();
 
   final settings = SettingsStorage();
   await settings.init();
   final themeColor = settings.themeColor;
+  final language = settings.language;
 
   await EasyLocalization.ensureInitialized();
   runApp(EasyLocalization(
-    supportedLocales: const [Locale('en'), Locale('ru')],
+    supportedLocales: const [Locale('en'), Locale('ru'), Locale('fr')],
     fallbackLocale: const Locale('en'),
     path: 'assets/lang',
     useOnlyLangCode: true,
-    startLocale: const Locale('en'),
-    child: MyApp(themeColor: themeColor),
+    startLocale: AppLanguageConfig.getLocale(language),
+    child: MyApp(
+      themeColor: themeColor,
+      language: language,
+    ),
   ));
 }
 
 class MyApp extends StatefulWidget {
   final AppThemeColor themeColor;
-  const MyApp({super.key, required this.themeColor});
+  final AppLanguage language;
+  const MyApp({
+    super.key,
+    required this.themeColor,
+    required this.language,
+  });
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -37,40 +47,49 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late AppThemeColor _themeColor;
+  late AppLanguage _language;
+  ThemeData? _theme;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _themeColor = widget.themeColor;
+    _language = widget.language;
+    _loadTheme();
+  }
+
+  Future<void> _loadTheme() async {
+    final theme = await AppThemeConfig.getTheme(_themeColor);
+    if (mounted) {
+      setState(() {
+        _theme = theme;
+        _loading = false;
+      });
+    }
   }
 
   void _cycleTheme() {
     setState(() {
       _themeColor = AppThemeConfig.next(_themeColor);
+      _loading = true;
     });
     SettingsStorage().setThemeColor(_themeColor);
+    _loadTheme();
   }
 
-  ThemeData? _cachedTheme;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Кэшируем тему, чтобы не перегружать каждый билд
-    if (_cachedTheme == null) {
-      AppThemeConfig.getTheme(_themeColor).then((theme) {
-        if (mounted) {
-          setState(() {
-            _cachedTheme = theme;
-          });
-        }
-      });
-    }
+  void _cycleLanguage() {
+    setState(() {
+      _language = AppLanguageConfig.next(_language);
+    });
+    SettingsStorage().setLanguage(_language);
+    final locale = AppLanguageConfig.getLocale(_language);
+    context.setLocale(locale);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_cachedTheme == null) {
+    if (_loading || _theme == null) {
       return const MaterialApp(
         home: Scaffold(
           body: Center(child: CircularProgressIndicator()),
@@ -83,10 +102,12 @@ class _MyAppState extends State<MyApp> {
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
-      theme: _cachedTheme!,
+      theme: _theme!,
       home: HomePage(
         onThemeChanged: _cycleTheme,
+        onLanguageChanged: _cycleLanguage,
         themeColor: _themeColor,
+        language: _language,
       ),
     );
   }

@@ -6,14 +6,19 @@ import 'package:secretary_bird/pages/create_page.dart';
 import 'package:secretary_bird/pages/archived_page.dart';
 import 'package:secretary_bird/pages/about_page.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/app_language_config.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onThemeChanged;
+  final VoidCallback onLanguageChanged;
   final AppThemeColor themeColor;
+  final AppLanguage language;
   const HomePage({
     super.key,
     required this.onThemeChanged,
+    required this.onLanguageChanged,
     required this.themeColor,
+    required this.language,
   });
 
   @override
@@ -140,7 +145,9 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(
         builder: (_) => AboutPage(
           onThemeChanged: widget.onThemeChanged,
+          onLanguageChanged: widget.onLanguageChanged,
           themeColor: widget.themeColor,
+          language: widget.language,
         ),
       ),
     );
@@ -262,28 +269,30 @@ class _HomePageState extends State<HomePage> {
                 : Column(
                     children: [
                       if (_shown.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          color: Colors.orange[50],
-                          child: ListTile(
-                            leading: const Icon(Icons.check_circle,
-                                color: Colors.orange),
-                            title: Text(
-                              context.tr('home_archive_all'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600),
+                        SafeArea(
+                          child: Container(
+                            width: double.infinity,
+                            color: Colors.orange[50],
+                            child: ListTile(
+                              leading: const Icon(Icons.check_circle,
+                                  color: Colors.orange),
+                              title: Text(
+                                context.tr('home_archive_all'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                context.tr('home_archive_all_count',
+                                    namedArgs: {
+                                      'n': _shown.length.toString()
+                                    }),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onTap: () async {
+                                await _service.archiveAllShown();
+                                _loadNotifications();
+                              },
                             ),
-                            subtitle: Text(
-                              context.tr('home_archive_all_count',
-                                  namedArgs: {
-                                    'n': _shown.length.toString()
-                                  }),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            onTap: () async {
-                              await _service.archiveAllShown();
-                              _loadNotifications();
-                            },
                           ),
                         ),
                       Expanded(
@@ -347,19 +356,25 @@ class _HomePageState extends State<HomePage> {
                               ],
                             );
                           },
+                          // Отступ снизу чтобы последний элемент не перекрывался FAB
+                          addAutomaticKeepAlives: true,
+                          addRepaintBoundaries: true,
+                          addSemanticIndexes: true,
                         ),
                       ),
                     ],
                   ),
       ),
-      floatingActionButton: Badge(
-        label: _shown.isNotEmpty
-            ? Text(_shown.length.toString())
-            : const Text(''),
-        child: FloatingActionButton.extended(
-          onPressed: _navigateToCreate,
-          icon: const Icon(Icons.add),
-          label: Text(context.tr('home_create')),
+      floatingActionButton: SafeArea(
+        child: Badge(
+          label: _shown.isNotEmpty
+              ? Text(_shown.length.toString())
+              : const Text(''),
+          child: FloatingActionButton.extended(
+            onPressed: _navigateToCreate,
+            icon: const Icon(Icons.add),
+            label: Text(context.tr('home_create')),
+          ),
         ),
       ),
     );

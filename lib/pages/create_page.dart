@@ -584,12 +584,17 @@ class _CreatePageState extends State<CreatePage> {
             const SizedBox(height: 24),
 
             // Кнопка сохранения
-            ElevatedButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.add_alarm),
-              label: Text(context.tr('create_button')),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ElevatedButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.add_alarm),
+                  label: Text(context.tr('create_button')),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
               ),
             ),
           ],

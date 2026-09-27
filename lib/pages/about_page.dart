@@ -2,14 +2,19 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/app_language_config.dart';
 
 class AboutPage extends StatefulWidget {
   final VoidCallback onThemeChanged;
+  final VoidCallback onLanguageChanged;
   final AppThemeColor themeColor;
+  final AppLanguage language;
   const AboutPage({
     super.key,
     required this.onThemeChanged,
+    required this.onLanguageChanged,
     required this.themeColor,
+    required this.language,
   });
 
   @override
@@ -40,6 +45,10 @@ class _AboutPageState extends State<AboutPage> {
 
   void _cycleTheme() {
     widget.onThemeChanged();
+  }
+
+  void _cycleLanguage() {
+    widget.onLanguageChanged();
   }
 
   @override
@@ -100,21 +109,20 @@ class _AboutPageState extends State<AboutPage> {
             ),
           ),
           const Divider(),
+          // Переключатель языка
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: Text(AppLanguageConfig.getFlag(widget.language)),
             title: Text(context.tr('about_language')),
-            subtitle: Text(
-              context.locale.languageCode == 'ru' ? 'Русский' : 'English',
-            ),
-            trailing: TextButton(
-              onPressed: () {
-                final newLang =
-                    context.locale.languageCode == 'ru' ? 'en' : 'ru';
-                context.setLocale(Locale(newLang));
-              },
-              child: Text(
-                context.locale.languageCode == 'ru' ? 'English' : 'Русский',
-              ),
+            subtitle: Text(AppLanguageConfig.getName(widget.language)),
+            onTap: _cycleLanguage,
+            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          ),
+          // Подсказка о переключении
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              context.tr('about_language_hint'),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ),
           const Divider(),
