@@ -24,7 +24,9 @@
     "snackbarText": "#FFFFFF",
     "switch": "#1976D2",
     "accent": "#42A5F5",
-    "onAccent": "#FFFFFF"
+    "onAccent": "#FFFFFF",
+    "shownLight": "#FFF3E0",
+    "shownDark": "#4A1A2E"
   },
   "dark": {
     "primary": "#9E9E9E",
@@ -51,7 +53,9 @@
     "snackbarText": "#FFFFFF",
     "switch": "#9E9E9E",
     "accent": "#BDBDBD",
-    "onAccent": "#000000"
+    "onAccent": "#000000",
+    "shownLight": "#FFF3E0",
+    "shownDark": "#4A1A2E"
   },
   "orange": {
     "primary": "#FF8C00",
@@ -78,6 +82,8 @@
     "snackbarText": "#FFFFFF",
     "switch": "#FF8C00",
     "accent": "#FFA726",
-    "onAccent": "#000000"
+    "onAccent": "#000000",
+    "shownLight": "#FFF3E0",
+    "shownDark": "#4A1A2E"
   }
 }

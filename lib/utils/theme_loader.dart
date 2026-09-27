@@ -29,6 +29,8 @@ class ThemeColors {
   final Color switchColor;
   final Color accent;
   final Color onAccent;
+  final Color shownLight;
+  final Color shownDark;
 
   ThemeColors({
     required this.primary,
@@ -56,6 +58,8 @@ class ThemeColors {
     required this.switchColor,
     required this.accent,
     required this.onAccent,
+    required this.shownLight,
+    required this.shownDark,
   });
 
   /// Создать ThemeData из цветов
@@ -143,6 +147,8 @@ class ThemeColors {
       switchColor: _parseColor(json['switch'] as String),
       accent: _parseColor(json['accent'] as String),
       onAccent: _parseColor(json['onAccent'] as String),
+      shownLight: _parseColor(json['shownLight'] as String),
+      shownDark: _parseColor(json['shownDark'] as String),
     );
   }
 

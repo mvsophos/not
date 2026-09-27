@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:secretary_bird/pages/home_page.dart';
 import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -49,6 +50,7 @@ class _MyAppState extends State<MyApp> {
   late AppThemeColor _themeColor;
   late AppLanguage _language;
   ThemeData? _theme;
+  ThemeColors? _themeColors;
   bool _loading = true;
 
   @override
@@ -61,9 +63,11 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _loadTheme() async {
     final theme = await AppThemeConfig.getTheme(_themeColor);
+    final colors = await AppThemeConfig.getColors(_themeColor);
     if (mounted) {
       setState(() {
         _theme = theme;
+        _themeColors = colors;
         _loading = false;
       });
     }
@@ -89,7 +93,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading || _theme == null) {
+    if (_loading || _theme == null || _themeColors == null) {
       return const MaterialApp(
         home: Scaffold(
           body: Center(child: CircularProgressIndicator()),
@@ -108,6 +112,7 @@ class _MyAppState extends State<MyApp> {
         onLanguageChanged: _cycleLanguage,
         themeColor: _themeColor,
         language: _language,
+        themeColors: _themeColors!,
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:secretary_bird/pages/create_page.dart';
 import 'package:secretary_bird/pages/archived_page.dart';
 import 'package:secretary_bird/pages/about_page.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
 
 class HomePage extends StatefulWidget {
@@ -13,12 +14,14 @@ class HomePage extends StatefulWidget {
   final VoidCallback onLanguageChanged;
   final AppThemeColor themeColor;
   final AppLanguage language;
+  final ThemeColors themeColors;
   const HomePage({
     super.key,
     required this.onThemeChanged,
     required this.onLanguageChanged,
     required this.themeColor,
     required this.language,
+    required this.themeColors,
   });
 
   @override
@@ -148,6 +151,7 @@ class _HomePageState extends State<HomePage> {
           onLanguageChanged: widget.onLanguageChanged,
           themeColor: widget.themeColor,
           language: widget.language,
+          themeColors: widget.themeColors,
         ),
       ),
     );
@@ -269,36 +273,36 @@ class _HomePageState extends State<HomePage> {
                 : Column(
                     children: [
                       if (_shown.isNotEmpty)
-                        SafeArea(
-                          child: Container(
-                            width: double.infinity,
-                            color: Colors.orange[50],
-                            child: ListTile(
-                              leading: const Icon(Icons.check_circle,
-                                  color: Colors.orange),
-                              title: Text(
-                                context.tr('home_archive_all'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                context.tr('home_archive_all_count',
-                                    namedArgs: {
-                                      'n': _shown.length.toString()
-                                    }),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              onTap: () async {
-                                await _service.archiveAllShown();
-                                _loadNotifications();
-                              },
+                        Container(
+                          width: double.infinity,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? widget.themeColors.shownDark
+                              : widget.themeColors.shownLight,
+                          child: ListTile(
+                            leading: const Icon(Icons.check_circle,
+                                color: Colors.orange),
+                            title: Text(
+                              context.tr('home_archive_all'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600),
                             ),
+                            subtitle: Text(
+                              context.tr('home_archive_all_count',
+                                  namedArgs: {
+                                    'n': _shown.length.toString()
+                                  }),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            onTap: () async {
+                              await _service.archiveAllShown();
+                              _loadNotifications();
+                            },
                           ),
                         ),
                       Expanded(
                         child: ListView.separated(
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 8),
+                          padding: const EdgeInsets.fromLTRB(
+                              8, 8, 8, 80),
                           itemCount: grouped.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 4),
@@ -337,6 +341,7 @@ class _HomePageState extends State<HomePage> {
                                       item: item,
                                       isShown: isShown,
                                       isPast: isPast,
+                                      themeColors: widget.themeColors,
                                       onArchive: () async {
                                         await _service.archiveOneTime(item.id);
                                         _loadNotifications();
@@ -391,6 +396,7 @@ class _NotificationCard extends StatelessWidget {
   final NotificationItem item;
   final bool isShown;
   final bool isPast;
+  final ThemeColors themeColors;
   final VoidCallback onArchive;
   final VoidCallback onReload;
   final VoidCallback onDelete;
@@ -399,6 +405,7 @@ class _NotificationCard extends StatelessWidget {
     required this.item,
     required this.isShown,
     required this.isPast,
+    required this.themeColors,
     required this.onArchive,
     required this.onReload,
     required this.onDelete,
@@ -406,9 +413,12 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shownColor = Theme.of(context).brightness == Brightness.dark
+        ? themeColors.shownDark
+        : themeColors.shownLight;
     return Card(
       elevation: isPast ? 0 : 1,
-      color: isShown ? Colors.orange[50] : null,
+      color: isShown ? shownColor : null,
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: () {

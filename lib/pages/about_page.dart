@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
+import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
 
 class AboutPage extends StatefulWidget {
@@ -9,12 +10,14 @@ class AboutPage extends StatefulWidget {
   final VoidCallback onLanguageChanged;
   final AppThemeColor themeColor;
   final AppLanguage language;
+  final ThemeColors themeColors;
   const AboutPage({
     super.key,
     required this.onThemeChanged,
     required this.onLanguageChanged,
     required this.themeColor,
     required this.language,
+    required this.themeColors,
   });
 
   @override
