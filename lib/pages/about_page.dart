@@ -3,7 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key});
+  final VoidCallback onThemeChanged;
+  final bool isDark;
+  const AboutPage({
+    super.key,
+    required this.onThemeChanged,
+    required this.isDark,
+  });
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -31,17 +37,22 @@ class _AboutPageState extends State<AboutPage> {
     if (mounted) setState(() {});
   }
 
+  void _toggleTheme() {
+    widget.onThemeChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              Navigator.pop(context);
-            },
-          ),
-          title: Text(context.tr('about_title'))),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
+        title: Text(context.tr('about_title')),
+      ),
       body: ListView(
         children: [
           SwitchListTile(
@@ -50,6 +61,20 @@ class _AboutPageState extends State<AboutPage> {
             subtitle: Text(context.tr('about_exact_on')),
             value: _service.settings.useExactAlarm,
             onChanged: _toggleExactAlarm,
+          ),
+          const Divider(),
+          SwitchListTile(
+            secondary: Icon(
+              widget.isDark ? Icons.dark_mode : Icons.light_mode,
+            ),
+            title: Text(context.tr('about_dark_theme')),
+            subtitle: Text(
+              widget.isDark
+                  ? context.tr('about_dark_on')
+                  : context.tr('about_dark_off'),
+            ),
+            value: widget.isDark,
+            onChanged: (_) => _toggleTheme(),
           ),
           const Divider(),
           ListTile(

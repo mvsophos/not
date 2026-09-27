@@ -7,7 +7,9 @@ import 'package:secretary_bird/pages/archived_page.dart';
 import 'package:secretary_bird/pages/about_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final VoidCallback onThemeChanged;
+  final bool isDark;
+  const HomePage({super.key, required this.onThemeChanged, required this.isDark});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -130,7 +132,12 @@ class _HomePageState extends State<HomePage> {
   void _navigateToAbout() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const AboutPage()),
+      MaterialPageRoute(
+        builder: (_) => AboutPage(
+          onThemeChanged: widget.onThemeChanged,
+          isDark: widget.isDark,
+        ),
+      ),
     );
   }
 
