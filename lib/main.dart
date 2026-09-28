@@ -14,8 +14,7 @@ Future<void> main() async {
   // Загружаем темы и языки перед запуском
   await AppThemeConfig.loadAllThemes();
 
-  final settings = SettingsStorage();
-  await settings.init();
+  final settings = await SettingsStorage.getInstance();
   final themeColor = settings.themeColor;
   final language = settings.language;
 
@@ -26,6 +25,7 @@ Future<void> main() async {
     path: 'assets/lang',
     useOnlyLangCode: true,
     startLocale: AppLanguageConfig.getLocale(language),
+    saveLocale: false, // Отключаем сохранение в SharedPreferences, всегда используем Hive
     child: MyApp(
       themeColor: themeColor,
       language: language,
@@ -73,22 +73,27 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
-  void _cycleTheme() {
+  void _cycleTheme() async {
+    final settings = await SettingsStorage.getInstance();
     setState(() {
       _themeColor = AppThemeConfig.next(_themeColor);
       _loading = true;
     });
-    SettingsStorage().setThemeColor(_themeColor);
+    await settings.setThemeColor(_themeColor);
     _loadTheme();
   }
 
-  void _cycleLanguage() {
+  void _cycleLanguage(BuildContext context) async {
+    final settings = await SettingsStorage.getInstance();
     setState(() {
       _language = AppLanguageConfig.next(_language);
     });
-    SettingsStorage().setLanguage(_language);
+    await settings.setLanguage(_language);
     final locale = AppLanguageConfig.getLocale(_language);
-    context.setLocale(locale);
+    // Перезапускаем EasyLocalization с новым locale
+    if (mounted) {
+      context.setLocale(locale);
+    }
   }
 
   @override

@@ -8,9 +8,23 @@ class SettingsStorage {
   static const String _themeColorKey = 'theme_color';
   static const String _languageKey = 'app_language';
 
+  static SettingsStorage? _instance;
+
+  Box? get box => _instance?._box;
+
+  static Future<SettingsStorage> getInstance() async {
+    if (_instance == null) {
+      _instance = SettingsStorage._internal();
+      await _instance!._init();
+    }
+    return _instance!;
+  }
+
   Box? _box;
 
-  Future<void> init() async {
+  SettingsStorage._internal();
+
+  Future<void> _init() async {
     _box = await Hive.openBox(_boxName);
   }
 

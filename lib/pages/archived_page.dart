@@ -11,12 +11,17 @@ class ArchivedPage extends StatefulWidget {
 }
 
 class _ArchivedPageState extends State<ArchivedPage> {
-  final NotificationService _service = NotificationService();
+  late final NotificationService _service;
   List<NotificationItem> _archived = [];
 
   @override
   void initState() {
     super.initState();
+    _initService();
+  }
+
+  Future<void> _initService() async {
+    _service = await NotificationService.getInstance();
     _loadArchived();
   }
 

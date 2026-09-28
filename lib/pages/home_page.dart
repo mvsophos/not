@@ -11,7 +11,7 @@ import 'package:secretary_bird/utils/app_language_config.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onThemeChanged;
-  final VoidCallback onLanguageChanged;
+  final Function(BuildContext) onLanguageChanged;
   final AppThemeColor themeColor;
   final AppLanguage language;
   final ThemeColors themeColors;
@@ -29,7 +29,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final NotificationService _service = NotificationService();
+  late final NotificationService _service;
   List<NotificationItem> _scheduled = [];
   List<NotificationItem> _shown = [];
   bool _loading = true;
@@ -42,6 +42,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _initService() async {
+    _service = await NotificationService.getInstance();
     try {
       await _service.init();
       if (mounted) {
@@ -148,7 +149,7 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(
         builder: (_) => AboutPage(
           onThemeChanged: widget.onThemeChanged,
-          onLanguageChanged: widget.onLanguageChanged,
+          onLanguageChanged: (ctx) => widget.onLanguageChanged(ctx),
           themeColor: widget.themeColor,
           language: widget.language,
           themeColors: widget.themeColors,
@@ -342,16 +343,8 @@ class _HomePageState extends State<HomePage> {
                                       isShown: isShown,
                                       isPast: isPast,
                                       themeColors: widget.themeColors,
-                                      onEdit: () async {
-                                        await Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => CreatePage(
-                                              initialItem: item,
-                                            ),
-                                          ),
-                                        );
-                                        _loadNotifications();
+                                      onEdit: () {
+                                        // Кнопка редактирования теперь в диалоговом окне
                                       },
                                       onArchive: () async {
                                         await _service.archiveOneTime(item.id);
@@ -438,11 +431,34 @@ class _NotificationCard extends StatelessWidget {
           showDialog(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: Text(
-                item.title.isEmpty ||
-                        item.title == context.tr('create_name_hint')
-                    ? context.tr('home_no_title')
-                    : item.title,
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.title.isEmpty ||
+                              item.title ==
+                                  context.tr('create_name_hint')
+                          ? context.tr('home_no_title')
+                          : item.title,
+                    ),
+                  ),
+                  // Кнопка редактирования в правом верхнем углу
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 20),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CreatePage(
+                            initialItem: item,
+                          ),
+                        ),
+                      ).then((_) => onDelete());
+                    },
+                    tooltip: context.tr('create_edit_title'),
+                  ),
+                ],
               ),
               content: Text(
                 item.body.isEmpty ? context.tr('home_no_body') : item.body,
@@ -577,37 +593,23 @@ class _NotificationCard extends StatelessWidget {
                 ),
               ),
               // Меню справа
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Кнопка редактирования
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20, color: Colors.blue),
-                    onPressed: onEdit,
-                    tooltip: context.tr('create_edit_title'),
-                  ),
-                  // Меню удаления
-                  PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'delete') onDelete();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete,
-                                size: 20, color: Colors.red),
-                            const SizedBox(width: 8),
-                            Text(context.tr('home_delete')),
-                          ],
-                        ),
-                      ),
-                    ],
-                    icon: Icon(Icons.more_vert,
-                        size: 20, color: Colors.grey[600]),
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'delete') onDelete();
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete, size: 20, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Text(context.tr('home_delete')),
+                      ],
+                    ),
                   ),
                 ],
+                icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
               ),
             ],
           ),

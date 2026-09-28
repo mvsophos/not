@@ -1,13 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
+import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
 import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
 
 class AboutPage extends StatefulWidget {
   final VoidCallback onThemeChanged;
-  final VoidCallback onLanguageChanged;
+  final Function(BuildContext) onLanguageChanged;
   final AppThemeColor themeColor;
   final AppLanguage language;
   final ThemeColors themeColors;
@@ -25,11 +26,26 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
-  final NotificationService _service = NotificationService();
+  NotificationService? _service;
+  SettingsStorage? _settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _initService();
+  }
+
+  Future<void> _initService() async {
+    final settings = await SettingsStorage.getInstance();
+    _settings = settings;
+    _service = await NotificationService.getInstance(_settings);
+    if (mounted) setState(() {});
+  }
 
   Future<void> _toggleExactAlarm(bool value) async {
+    if (_settings == null) return;
     if (value) {
-      final granted = await _service.requestExactAlarmsPermission();
+      final granted = await _service!.requestExactAlarmsPermission();
       if (!granted) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -41,8 +57,8 @@ class _AboutPageState extends State<AboutPage> {
         return;
       }
     }
-    await _service.settings.setUseExactAlarm(value);
-    await _service.rescheduleAll();
+    await _settings!.setUseExactAlarm(value);
+    await _service!.rescheduleAll();
     if (mounted) setState(() {});
   }
 
@@ -51,11 +67,16 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   void _cycleLanguage() {
-    widget.onLanguageChanged();
+    widget.onLanguageChanged(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_service == null || _settings == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -72,7 +93,7 @@ class _AboutPageState extends State<AboutPage> {
             secondary: const Icon(Icons.alarm),
             title: Text(context.tr('about_exact_alarm')),
             subtitle: Text(context.tr('about_exact_on')),
-            value: _service.settings.useExactAlarm,
+            value: _settings?.useExactAlarm ?? false,
             onChanged: _toggleExactAlarm,
           ),
           const Divider(),
@@ -114,9 +135,11 @@ class _AboutPageState extends State<AboutPage> {
           const Divider(),
           // Переключатель языка
           ListTile(
-            leading: Text(AppLanguageConfig.getFlag(widget.language)),
+            leading: Text(AppLanguageConfig.getFlag(
+                AppLanguageConfig.fromLocale(context.locale))),
             title: Text(context.tr('about_language')),
-            subtitle: Text(AppLanguageConfig.getName(widget.language)),
+            subtitle: Text(AppLanguageConfig.getName(
+                AppLanguageConfig.fromLocale(context.locale))),
             onTap: _cycleLanguage,
             trailing: const Icon(Icons.chevron_right, color: Colors.grey),
           ),

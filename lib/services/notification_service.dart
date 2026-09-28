@@ -10,13 +10,21 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
-  static final NotificationService _instance = NotificationService._internal();
-  factory NotificationService() => _instance;
+  static NotificationService? _instance;
+  static Future<NotificationService> getInstance([SettingsStorage? settings]) async {
+    if (_instance == null) {
+      final storage = settings ?? await SettingsStorage.getInstance();
+      _instance = NotificationService._internal(storage);
+    }
+    return _instance!;
+  }
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final NotificationStorage _storage = NotificationStorage();
-  final SettingsStorage _settings = SettingsStorage();
+  final SettingsStorage _settings;
+
+  NotificationService._internal(this._settings);
 
   NotificationStorage get storage => _storage;
   SettingsStorage get settings => _settings;
@@ -25,14 +33,11 @@ class NotificationService {
   bool _notificationPermissionChecked = false;
   bool _hasNotificationPermission = false;
 
-  NotificationService._internal();
-
   Future<void> init() async {
     if (_isInitialized) return;
 
     tz.initializeTimeZones();
     await _storage.init();
-    await _settings.init();
 
     if (kIsWeb) {
       await _requestWebNotificationPermission();

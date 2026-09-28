@@ -42,11 +42,12 @@ class _CreatePageState extends State<CreatePage> {
   bool _useCustomVibration = false;
   final _customVibrationController = TextEditingController(text: '100,500');
 
-  final NotificationService _service = NotificationService();
+  late final NotificationService _service;
 
   @override
   void initState() {
     super.initState();
+    _initService();
     // Предзаполняем форму при редактировании
     if (widget.initialItem != null) {
       final item = widget.initialItem!;
@@ -72,6 +73,10 @@ class _CreatePageState extends State<CreatePage> {
       _vibrationPatternName = item.vibrationPatternName;
       _customVibrationController.text = item.vibrationPattern.join(',');
     }
+  }
+
+  Future<void> _initService() async {
+    _service = await NotificationService.getInstance();
   }
 
   @override
