@@ -80,9 +80,9 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             leading: Icon(AppThemeConfig.getIcon(widget.themeColor)),
             title: Text(context.tr('about_theme_color')),
-            subtitle: Text(context.tr('about_theme_current', args: [
-              AppThemeConfig.getName(widget.themeColor),
-            ])),
+            subtitle: Text(context.tr('about_theme_current', namedArgs: {
+              'name': AppThemeConfig.getName(widget.themeColor),
+            })),
             onTap: _cycleTheme,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

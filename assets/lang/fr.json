@@ -25,6 +25,7 @@
   "permission_denied_content": "L'autorisation a été refusée. Vous pouvez l'activer manuellement : Paramètres → Applications → Gestionnaire de Notifications → Notifications.",
   "permission_ok": "Compris",
   "create_title": "Nouveau rappel",
+  "create_edit_title": "Modifier le rappel",
   "create_save": "Enregistrer",
   "create_name_label": "Titre",
   "create_name_hint": "Ex : Réunion (facultatif)",

@@ -173,7 +173,9 @@ class _ArchivedPageState extends State<ArchivedPage> {
                         if (item.archivedAt != null)
                           Text(
                             context.tr('archive_archived_on',
-                                args: [_formatDateTime(item.archivedAt!)]),
+                                namedArgs: {
+                                  'date': _formatDateTime(item.archivedAt!)
+                                }),
                             style: const TextStyle(
                                 fontSize: 11, color: Colors.grey),
                           ),

@@ -6,7 +6,8 @@ import 'package:secretary_bird/utils/app_constants.dart';
 import 'package:secretary_bird/utils/notification_assets.dart';
 
 class CreatePage extends StatefulWidget {
-  const CreatePage({super.key});
+  final NotificationItem? initialItem;
+  const CreatePage({super.key, this.initialItem});
 
   @override
   State<CreatePage> createState() => _CreatePageState();
@@ -42,6 +43,44 @@ class _CreatePageState extends State<CreatePage> {
   final _customVibrationController = TextEditingController(text: '100,500');
 
   final NotificationService _service = NotificationService();
+
+  @override
+  void initState() {
+    super.initState();
+    // Предзаполняем форму при редактировании
+    if (widget.initialItem != null) {
+      final item = widget.initialItem!;
+      _titleController.text = item.title;
+      _bodyController.text = item.body;
+      _selectedDate = DateTime(
+        item.scheduledAt.year,
+        item.scheduledAt.month,
+        item.scheduledAt.day,
+      );
+      _selectedTime = TimeOfDay(
+        hour: item.scheduledAt.hour,
+        minute: item.scheduledAt.minute,
+      );
+      _repeatType = item.repeatType;
+      _customRepeatUnit = item.customRepeatUnit;
+      _customRepeatValue = item.customRepeatValue;
+      _spamEnabled = item.hasSpam;
+      _spamInterval = item.repeatIntervalMinutes.toDouble();
+      _selectedSound = item.soundName;
+      _soundType = item.soundType;
+      _vibrationEnabled = item.vibrationEnabled;
+      _vibrationPatternName = item.vibrationPatternName;
+      _customVibrationController.text = item.vibrationPattern.join(',');
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _bodyController.dispose();
+    _customVibrationController.dispose();
+    super.dispose();
+  }
 
   Future<void> _selectDate() async {
     final picked = await showDatePicker(
@@ -113,6 +152,11 @@ class _CreatePageState extends State<CreatePage> {
     }
 
     try {
+      // Если редактируем — удаляем старое уведомление
+      if (widget.initialItem != null) {
+        await _service.deleteNotification(widget.initialItem!.id);
+      }
+
       await _service.createNotification(
         title: _titleController.text.trim().isEmpty
             ? AppConstants.defaultNotificationTitle
@@ -137,7 +181,8 @@ class _CreatePageState extends State<CreatePage> {
         _showSuccess(context.tr('create_success'));
       }
     } catch (e) {
-      _showError(context.tr('create_error_generic', args: [e.toString()]));
+      _showError(context.tr('create_error_generic',
+          namedArgs: {'e': e.toString()}));
     }
   }
 
@@ -154,14 +199,6 @@ class _CreatePageState extends State<CreatePage> {
   }
 
   @override
-  void dispose() {
-    _titleController.dispose();
-    _bodyController.dispose();
-    _customVibrationController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -171,7 +208,10 @@ class _CreatePageState extends State<CreatePage> {
             Navigator.pop(context);
           },
         ),
-        title: Text(context.tr('create_title')),
+        title: Text(
+            widget.initialItem != null
+                ? context.tr('create_edit_title')
+                : context.tr('create_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.check, color: Colors.blue),

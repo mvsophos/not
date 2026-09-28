@@ -342,6 +342,17 @@ class _HomePageState extends State<HomePage> {
                                       isShown: isShown,
                                       isPast: isPast,
                                       themeColors: widget.themeColors,
+                                      onEdit: () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => CreatePage(
+                                              initialItem: item,
+                                            ),
+                                          ),
+                                        );
+                                        _loadNotifications();
+                                      },
                                       onArchive: () async {
                                         await _service.archiveOneTime(item.id);
                                         _loadNotifications();
@@ -397,6 +408,7 @@ class _NotificationCard extends StatelessWidget {
   final bool isShown;
   final bool isPast;
   final ThemeColors themeColors;
+  final VoidCallback onEdit;
   final VoidCallback onArchive;
   final VoidCallback onReload;
   final VoidCallback onDelete;
@@ -406,6 +418,7 @@ class _NotificationCard extends StatelessWidget {
     required this.isShown,
     required this.isPast,
     required this.themeColors,
+    required this.onEdit,
     required this.onArchive,
     required this.onReload,
     required this.onDelete,
@@ -564,24 +577,37 @@ class _NotificationCard extends StatelessWidget {
                 ),
               ),
               // Меню справа
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete, size: 20, color: Colors.red),
-                        const SizedBox(width: 8),
-                        Text(context.tr('home_delete')),
-                      ],
-                    ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Кнопка редактирования
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 20, color: Colors.blue),
+                    onPressed: onEdit,
+                    tooltip: context.tr('create_edit_title'),
+                  ),
+                  // Меню удаления
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'delete') onDelete();
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete,
+                                size: 20, color: Colors.red),
+                            const SizedBox(width: 8),
+                            Text(context.tr('home_delete')),
+                          ],
+                        ),
+                      ),
+                    ],
+                    icon: Icon(Icons.more_vert,
+                        size: 20, color: Colors.grey[600]),
                   ),
                 ],
-                icon:
-                    Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
               ),
             ],
           ),

@@ -37,6 +37,10 @@ flutter_native_splash:
   color: "#FFFFFF"
   image: assets/icons/splash_icon.png
 
+  andriod_12:
+    color: "#FFFFFF"
+    image: assets/icons/splash_icon.png
+
 flutter:
   uses-material-design: true
 

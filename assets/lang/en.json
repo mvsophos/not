@@ -21,6 +21,7 @@
   "permission_denied_content": "Permission was denied. You can enable it manually: Settings → Apps → Notification Manager → Notifications.",
   "permission_ok": "Got it",
   "create_title": "New Reminder",
+  "create_edit_title": "Edit Reminder",
   "create_save": "Save",
   "create_name_label": "Title",
   "create_name_hint": "e.g. Meeting (optional)",
