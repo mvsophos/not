@@ -213,11 +213,32 @@ class _HomePageState extends State<HomePage> {
 
     final allItems = [..._scheduled, ..._shown];
 
-    final grouped = <String, List<_GroupedItem>>{};
+    // Группируем спам-копии по родительскому уведомлению
+    final spamGroups = <int, List<NotificationItem>>{};
+    final nonSpamItems = <NotificationItem>[];
     for (final item in allItems) {
+      if (item.parentNotificationId > 0) {
+        spamGroups.putIfAbsent(item.parentNotificationId, () => []).add(item);
+      } else {
+        nonSpamItems.add(item);
+      }
+    }
+
+    final grouped = <String, List<_GroupedItem>>{};
+    for (final item in nonSpamItems) {
       final dateKey = _formatDate(item.scheduledAt);
       final isShown = _shown.contains(item);
       grouped.putIfAbsent(dateKey, () => []).add(_GroupedItem(item, isShown));
+    }
+
+    // Добавляем группы спама как отдельные элементы
+    for (final group in spamGroups.values) {
+      if (group.isEmpty) continue;
+      // Используем время первой копии как дату группировки
+      final firstCopy = group.first;
+      final dateKey = _formatDate(firstCopy.scheduledAt);
+      final isShown = group.any((item) => _shown.contains(item));
+      grouped.putIfAbsent(dateKey, () => []).add(_GroupedItem(firstCopy, isShown, spamCopies: group));
     }
 
     return Scaffold(
@@ -343,6 +364,7 @@ class _HomePageState extends State<HomePage> {
                                       isShown: isShown,
                                       isPast: isPast,
                                       themeColors: widget.themeColors,
+                                      spamCopies: groupedItem.spamCopies,
                                       onEdit: () {
                                         // Кнопка редактирования теперь в диалоговом окне
                                       },
@@ -393,7 +415,8 @@ class _HomePageState extends State<HomePage> {
 class _GroupedItem {
   final NotificationItem item;
   final bool isShown;
-  _GroupedItem(this.item, this.isShown);
+  final List<NotificationItem>? spamCopies;
+  _GroupedItem(this.item, this.isShown, {this.spamCopies});
 }
 
 class _NotificationCard extends StatelessWidget {
@@ -401,6 +424,7 @@ class _NotificationCard extends StatelessWidget {
   final bool isShown;
   final bool isPast;
   final ThemeColors themeColors;
+  final List<NotificationItem>? spamCopies;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
   final VoidCallback onReload;
@@ -415,6 +439,7 @@ class _NotificationCard extends StatelessWidget {
     required this.onArchive,
     required this.onReload,
     required this.onDelete,
+    this.spamCopies,
   });
 
   @override
@@ -460,8 +485,25 @@ class _NotificationCard extends StatelessWidget {
                   ),
                 ],
               ),
-              content: Text(
-                item.body.isEmpty ? context.tr('home_no_body') : item.body,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.body.isEmpty ? context.tr('home_no_body') : item.body,
+                  ),
+                  if (spamCopies != null && spamCopies!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${spamCopies!.length} копий',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               actions: [
                 TextButton(
@@ -577,10 +619,12 @@ class _NotificationCard extends StatelessWidget {
                               size: 12, color: Colors.red[700]),
                           const SizedBox(width: 4),
                           Text(
-                            context.tr('home_spam',
-                                namedArgs: {
-                                  'n': item.repeatIntervalMinutes.toString()
-                                }),
+                            spamCopies != null
+                                ? '${spamCopies!.length} копий'
+                                : context.tr('home_spam',
+                                    namedArgs: {
+                                      'n': item.repeatIntervalMinutes.toString()
+                                    }),
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.red[700],

@@ -20,6 +20,10 @@ class NotificationItem {
   final String body;
   final DateTime scheduledAt;
 
+  // ID родительского уведомления для спам-копий
+  // Если это копия — указывает на родителя, если родитель — 0
+  final int parentNotificationId;
+
   // Тип регулярного повтора
   final RepeatType repeatType;
   // Единицы для custom-повтора (days/weeks/months)
@@ -52,6 +56,7 @@ class NotificationItem {
     required this.title,
     required this.body,
     required this.scheduledAt,
+    this.parentNotificationId = 0,
     this.repeatType = RepeatType.none,
     this.customRepeatUnit = RepeatUnit.weeks,
     this.customRepeatValue = 1,
@@ -78,6 +83,7 @@ class NotificationItem {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'parentNotificationId': parentNotificationId,
       'title': title,
       'body': body,
       'scheduledAt': scheduledAt.millisecondsSinceEpoch,
@@ -116,6 +122,7 @@ class NotificationItem {
 
     return NotificationItem(
       id: map['id'] as int,
+      parentNotificationId: map['parentNotificationId'] as int? ?? 0,
       title: map['title'] as String,
       body: map['body'] as String,
       scheduledAt:
@@ -147,6 +154,7 @@ class NotificationItem {
 
   NotificationItem copyWith({
     DateTime? scheduledAt,
+    int? parentNotificationId,
     RepeatType? repeatType,
     RepeatUnit? customRepeatUnit,
     int? customRepeatValue,
@@ -164,6 +172,7 @@ class NotificationItem {
   }) {
     return NotificationItem(
       id: id,
+      parentNotificationId: parentNotificationId ?? this.parentNotificationId,
       title: title,
       body: body,
       scheduledAt: scheduledAt ?? this.scheduledAt,

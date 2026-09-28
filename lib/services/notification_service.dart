@@ -123,16 +123,7 @@ class NotificationService {
     for (final item in allItems) {
       if (!item.isArchived && !item.isRead && item.scheduledAt.isBefore(now)) {
         if (now.difference(item.scheduledAt).inSeconds >= 5) {
-          // Спам: перепланируем на следующий интервал
-          if (item.hasSpam && item.repeatIntervalMinutes > 0) {
-            final nextTime = item.scheduledAt.add(
-              Duration(minutes: item.repeatIntervalMinutes),
-            );
-            final updated = item.copyWith(scheduledAt: nextTime);
-            await _storage.save(updated);
-            await cancelScheduled(item.id);
-            await _scheduleNotification(updated);
-          }
+          // Спам-копии уже запланированы заранее — ничего делать не нужно
           // Регулярный повтор: перепланируем на следующий день/неделю/месяц
           if (item.hasRepeat && !item.hasSpam) {
             final nextTime = _getNextScheduledDate(item);
@@ -182,9 +173,87 @@ class NotificationService {
       vibrationPattern: vibrationPattern,
     );
 
-    await _storage.save(item);
-    await _scheduleNotification(item);
+    // Если есть спам — создаём N копий
+    if (item.hasSpam) {
+      await _createSpamCopies(item);
+    } else {
+      await _storage.save(item);
+      await _scheduleNotification(item);
+    }
+
     return item;
+  }
+
+  // ==================== СПАМ-КОПИИ ====================
+
+  /// Максимальное количество копий для спама
+  static const int _maxSpamCopies = 100;
+
+  /// Вычисляет количество копий на основе интервала
+  int _getSpamCopyCount(int intervalMinutes) {
+    // Чем меньше интервал — тем меньше копий, чтобы не переполнить очередь
+    final count = (_maxSpamCopies ~/ intervalMinutes).clamp(10, _maxSpamCopies);
+    return count;
+  }
+
+  /// Создаёт N копий спам-уведомления
+  Future<void> _createSpamCopies(NotificationItem parent) async {
+    final copyCount = _getSpamCopyCount(parent.repeatIntervalMinutes);
+    final copies = <NotificationItem>[];
+
+    for (int i = 0; i < copyCount; i++) {
+      final scheduledAt = parent.scheduledAt.add(
+        Duration(minutes: i * parent.repeatIntervalMinutes),
+      );
+
+      final copy = NotificationItem(
+        id: parent.id * 10000 + (i + 1), // Уникальный ID для копии
+        title: parent.title,
+        body: parent.body,
+        scheduledAt: scheduledAt,
+        parentNotificationId: parent.id,
+        repeatType: parent.repeatType,
+        customRepeatUnit: parent.customRepeatUnit,
+        customRepeatValue: parent.customRepeatValue,
+        repeatIntervalMinutes: parent.repeatIntervalMinutes,
+        createdAt: parent.createdAt,
+        soundName: parent.soundName,
+        soundType: parent.soundType,
+        vibrationEnabled: parent.vibrationEnabled,
+        vibrationPatternName: parent.vibrationPatternName,
+        vibrationPattern: parent.vibrationPattern,
+      );
+
+      copies.add(copy);
+    }
+
+    // Сохраняем все копии
+    await _storage.saveAll(copies);
+
+    // Планируем все копии
+    for (final copy in copies) {
+      await _scheduleNotification(copy);
+    }
+  }
+
+  /// Отменяет все копии родителя (кроме архивированной)
+  Future<void> _cancelAllCopies(int parentId, {int? excludeCopyId}) async {
+    final copies = _storage.getCopiesByParent(parentId);
+    for (final copy in copies) {
+      if (copy.id != excludeCopyId) {
+        await cancelScheduled(copy.id);
+      }
+    }
+  }
+
+  /// Пересоздаёт копии при редактировании
+  Future<void> _rescheduleSpamCopies(NotificationItem parent) async {
+    // Удаляем старые копии
+    await _storage.deleteCopiesByParent(parent.id);
+    await _cancelAllCopies(parent.id);
+
+    // Создаём новые
+    await _createSpamCopies(parent);
   }
 
   // ==================== ПЛАНИРОВАНИЕ ====================
@@ -318,6 +387,11 @@ class NotificationService {
       );
       await _storage.save(updated);
       await cancelScheduled(id);
+
+      // Если это копия спама — отменяем все остальные
+      if (item.parentNotificationId > 0) {
+        await _cancelAllCopies(item.parentNotificationId, excludeCopyId: id);
+      }
     }
   }
 
@@ -325,6 +399,14 @@ class NotificationService {
   Future<void> reloadNotification(int id) async {
     final item = _storage.getById(id);
     if (item == null) return;
+
+    // Если это копия спама — удаляем все копии
+    if (item.parentNotificationId > 0) {
+      await _storage.deleteCopiesByParent(item.parentNotificationId);
+      await _cancelAllCopies(item.parentNotificationId);
+    } else {
+      await cancelScheduled(id);
+    }
 
     // Перепланируем на следующий интервал
     final nextTime = _getNextScheduledDate(item);
@@ -335,7 +417,6 @@ class NotificationService {
     await _storage.save(updated);
 
     // Перепланируем уведомление
-    await cancelScheduled(item.id);
     await _scheduleNotification(updated);
   }
 
@@ -356,6 +437,11 @@ class NotificationService {
       );
       await _storage.save(updated);
       await cancelScheduled(item.id);
+
+      // Если это копия спама — отменяем все остальные
+      if (item.parentNotificationId > 0) {
+        await _cancelAllCopies(item.parentNotificationId, excludeCopyId: item.id);
+      }
     }
   }
 
@@ -374,8 +460,15 @@ class NotificationService {
 
   /// Удаляет уведомление
   Future<void> deleteNotification(int id) async {
+    final item = _storage.getById(id);
     await cancelScheduled(id);
     await _storage.delete(id);
+
+    // Если это копия спама — удаляем все остальные
+    if (item != null && item.parentNotificationId > 0) {
+      await _storage.deleteCopiesByParent(item.parentNotificationId);
+      await _cancelAllCopies(item.parentNotificationId);
+    }
   }
 
   /// Очищает просроченные архивные
@@ -399,16 +492,7 @@ class NotificationService {
     for (final item in allItems) {
       if (!item.isArchived && !item.isRead && item.scheduledAt.isBefore(now)) {
         if (now.difference(item.scheduledAt).inSeconds >= 5) {
-          // Спам
-          if (item.hasSpam && item.repeatIntervalMinutes > 0) {
-            final nextTime = item.scheduledAt.add(
-              Duration(minutes: item.repeatIntervalMinutes),
-            );
-            final updated = item.copyWith(scheduledAt: nextTime);
-            await _storage.save(updated);
-            await cancelScheduled(item.id);
-            await _scheduleNotification(updated);
-          }
+          // Спам-копии уже запланированы заранее — ничего делать не нужно
           // Регулярный повтор
           if (item.hasRepeat && !item.hasSpam) {
             final nextTime = _getNextScheduledDate(item);
@@ -464,6 +548,8 @@ class NotificationService {
     await cancelAll();
     for (final item in all) {
       if (item.scheduledAt.isAfter(DateTime.now())) {
+        // Если это копия спама — пропускаем (они уже запланированы)
+        if (item.parentNotificationId > 0) continue;
         await _scheduleNotification(item);
       }
     }

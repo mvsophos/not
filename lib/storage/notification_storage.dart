@@ -28,7 +28,7 @@ class NotificationStorage {
   Future<void> saveAll(List<NotificationItem> items) async {
     if (!_isInitialized || _box == null) return;
     for (final item in items) {
-      await _box!.put(item.id, jsonEncode(item.toMap()));
+      await _box!.put(item.id.toString(), jsonEncode(item.toMap()));
     }
   }
 
@@ -166,5 +166,33 @@ class NotificationStorage {
       final updated = item.copyWith(lastShownAt: DateTime.now());
       await save(updated);
     }
+  }
+
+  // ==================== СПАМ-КОПИИ ====================
+
+  /// Получить все копии родителя (по parentNotificationId)
+  List<NotificationItem> getCopiesByParent(int parentId) {
+    return getAll()
+        .where((item) => item.parentNotificationId == parentId)
+        .toList();
+  }
+
+  /// Удалить все копии родителя
+  Future<void> deleteCopiesByParent(int parentId) async {
+    if (!_isInitialized || _box == null) return;
+    final copies = getCopiesByParent(parentId);
+    for (final item in copies) {
+      await _box!.delete(item.id.toString());
+    }
+  }
+
+  /// Получить все непрочитанные спам-уведомления (с parentNotificationId > 0)
+  List<NotificationItem> getActiveSpamCopies() {
+    return getAll().where((item) {
+      return item.parentNotificationId > 0 &&
+          !item.isArchived &&
+          !item.isRead &&
+          item.scheduledAt.isAfter(DateTime.now().subtract(const Duration(minutes: 5)));
+    }).toList();
   }
 }
