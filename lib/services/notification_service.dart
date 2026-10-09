@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:secretarybird/services/repeat_scheduler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
@@ -39,6 +41,10 @@ class NotificationService {
     tz.initializeTimeZones();
     await _storage.init();
 
+    if (!kIsWeb) {
+      await RepeatScheduler.initialize();
+    }
+
     if (kIsWeb) {
       await _requestWebNotificationPermission();
       _startWebNotificationTimer();
@@ -68,6 +74,7 @@ class NotificationService {
     );
 
     await _plugin.initialize(settings);
+    await RepeatScheduler.initialize();
     _startNativeCheckTimer();
     _isInitialized = true;
   }

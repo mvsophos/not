@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^17.1.0
+  android_alarm_manager_plus: ^4.0.8
+  shared_preferences: ^2.2.3
   timezone: ^0.9.4
   intl: ^0.20.2
   hive: ^2.2.3
@@ -37,7 +39,7 @@ flutter_native_splash:
   color: "#FFFFFF"
   image: assets/icons/splash_icon.png
 
-  andriod_12:
+  android_12:
     color: "#FFFFFF"
     image: assets/icons/splash_icon.png
 
