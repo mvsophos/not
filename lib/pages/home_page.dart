@@ -221,8 +221,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Scaffold(
-      floatingActionButtonLocation:
-          FloatingActionButtonLocation.endDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endDocked,
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -284,14 +283,12 @@ class _HomePageState extends State<HomePage> {
                                 color: Colors.orange),
                             title: Text(
                               context.tr('home_archive_all'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
                               context.tr('home_archive_all_count',
-                                  namedArgs: {
-                                    'n': _shown.length.toString()
-                                  }),
+                                  namedArgs: {'n': _shown.length.toString()}),
                               style: const TextStyle(fontSize: 12),
                             ),
                             onTap: () async {
@@ -302,22 +299,20 @@ class _HomePageState extends State<HomePage> {
                         ),
                       Expanded(
                         child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                              8, 8, 8, 80),
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 80),
                           itemCount: grouped.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 4),
                           itemBuilder: (context, groupIndex) {
-                            final dateKey =
-                                grouped.keys.toList()[groupIndex];
+                            final dateKey = grouped.keys.toList()[groupIndex];
                             final items = grouped[dateKey]!;
 
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 16, 16, 4),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 16, 16, 4),
                                   child: Text(
                                     _formatDateLabel(
                                         items.first.item.scheduledAt),
@@ -331,8 +326,8 @@ class _HomePageState extends State<HomePage> {
                                 ...items.map((groupedItem) {
                                   final item = groupedItem.item;
                                   final isShown = groupedItem.isShown;
-                                  final isPast = item.scheduledAt
-                                      .isBefore(DateTime.now());
+                                  final isPast =
+                                      item.scheduledAt.isBefore(DateTime.now());
                                   return Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
@@ -351,7 +346,8 @@ class _HomePageState extends State<HomePage> {
                                         _loadNotifications();
                                       },
                                       onReload: () async {
-                                        await _service.reloadNotification(item.id);
+                                        await _service
+                                            .reloadNotification(item.id);
                                         _loadNotifications();
                                       },
                                       onDelete: () async {
@@ -436,8 +432,7 @@ class _NotificationCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.title.isEmpty ||
-                              item.title ==
-                                  context.tr('create_name_hint')
+                              item.title == context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                     ),
@@ -486,9 +481,8 @@ class _NotificationCard extends StatelessWidget {
                     item.hasRepeat
                         ? Icons.refresh
                         : Icons.check_box_outline_blank,
-                    color: item.hasRepeat
-                        ? Colors.blue[700]
-                        : Colors.orange[700],
+                    color:
+                        item.hasRepeat ? Colors.blue[700] : Colors.orange[700],
                     size: 22,
                   ),
                 ),
@@ -517,8 +511,7 @@ class _NotificationCard extends StatelessWidget {
                   children: [
                     Text(
                       item.title.isEmpty ||
-                              item.title ==
-                                  context.tr('create_name_hint')
+                              item.title == context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                       style: const TextStyle(
@@ -577,10 +570,9 @@ class _NotificationCard extends StatelessWidget {
                               size: 12, color: Colors.red[700]),
                           const SizedBox(width: 4),
                           Text(
-                            context.tr('home_spam',
-                                namedArgs: {
-                                  'n': item.repeatIntervalMinutes.toString()
-                                }),
+                            context.tr('home_spam', namedArgs: {
+                              'n': item.repeatIntervalMinutes.toString()
+                            }),
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.red[700],

@@ -177,10 +177,9 @@ class _ArchivedPageState extends State<ArchivedPage> {
                         Text(_formatDateTime(item.scheduledAt)),
                         if (item.archivedAt != null)
                           Text(
-                            context.tr('archive_archived_on',
-                                namedArgs: {
-                                  'date': _formatDateTime(item.archivedAt!)
-                                }),
+                            context.tr('archive_archived_on', namedArgs: {
+                              'date': _formatDateTime(item.archivedAt!)
+                            }),
                             style: const TextStyle(
                                 fontSize: 11, color: Colors.grey),
                           ),
@@ -226,16 +225,15 @@ class _ArchivedPageState extends State<ArchivedPage> {
                           value: 'delete',
                           child: Row(
                             children: [
-                              Icon(Icons.delete,
-                                  size: 20, color: Colors.red),
+                              Icon(Icons.delete, size: 20, color: Colors.red),
                               const SizedBox(width: 8),
                               Text(context.tr('home_delete')),
                             ],
                           ),
                         ),
                       ],
-                      icon:
-                          Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
+                      icon: Icon(Icons.more_vert,
+                          size: 20, color: Colors.grey[600]),
                     ),
                   ),
                 );

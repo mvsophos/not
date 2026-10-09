@@ -60,9 +60,7 @@ class RepeatScheduler {
 
     final now = DateTime.now();
 
-    final baseTime = item.scheduledAt.isAfter(now)
-        ? item.scheduledAt
-        : now;
+    final baseTime = item.scheduledAt.isAfter(now) ? item.scheduledAt : now;
 
     final nextTime = baseTime.add(
       Duration(minutes: item.repeatIntervalMinutes),
@@ -101,8 +99,8 @@ class RepeatScheduler {
     await prefs.reload();
 
     final keys = prefs.getKeys().where(
-      (key) => key.startsWith(_statePrefix),
-    );
+          (key) => key.startsWith(_statePrefix),
+        );
 
     for (final key in keys) {
       final raw = prefs.getString(key);
@@ -149,34 +147,27 @@ class RepeatScheduler {
     if (state['active'] != true) {
       return;
     }
-    
+
     final title = state['title'] as String? ?? '';
     final body = state['body'] as String? ?? '';
 
-    final intervalMinutes =
-        state['repeatIntervalMinutes'] as int? ?? 0;
+    final intervalMinutes = state['repeatIntervalMinutes'] as int? ?? 0;
 
     if (intervalMinutes <= 0) {
       await prefs.remove(_stateKey(id));
       return;
     }
 
-    final soundName =
-        state['soundName'] as String? ?? 'default';
+    final soundName = state['soundName'] as String? ?? 'default';
 
-    final soundType =
-        state['soundType'] as String? ?? 'default';
+    final soundType = state['soundType'] as String? ?? 'default';
 
-    final vibrationEnabled =
-        state['vibrationEnabled'] as bool? ?? true;
+    final vibrationEnabled = state['vibrationEnabled'] as bool? ?? true;
 
-    final vibrationPatternRaw =
-        state['vibrationPattern'];
+    final vibrationPatternRaw = state['vibrationPattern'];
 
     final vibrationPattern = vibrationPatternRaw is List
-        ? vibrationPatternRaw
-            .map((value) => value as int)
-            .toList()
+        ? vibrationPatternRaw.map((value) => value as int).toList()
         : const <int>[100, 500];
 
     final androidSound = _getAndroidSound(
@@ -188,15 +179,13 @@ class RepeatScheduler {
       android: AndroidNotificationDetails(
         'reminder_channel',
         'Напоминания',
-        channelDescription:
-            'Канал для пользовательских напоминаний',
+        channelDescription: 'Канал для пользовательских напоминаний',
         importance: Importance.max,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
         sound: androidSound,
-        vibrationPattern: vibrationEnabled
-            ? Int64List.fromList(vibrationPattern)
-            : null,
+        vibrationPattern:
+            vibrationEnabled ? Int64List.fromList(vibrationPattern) : null,
       ),
     );
 

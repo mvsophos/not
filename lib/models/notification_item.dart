@@ -1,10 +1,10 @@
 /// Тип регулярного повтора
 enum RepeatType {
-  none,     // одноразовое
-  daily,    // ежедневно
-  weekly,   // еженедельно
-  monthly,  // ежемесячно
-  custom,   // своё значение
+  none, // одноразовое
+  daily, // ежедневно
+  weekly, // еженедельно
+  monthly, // ежемесячно
+  custom, // своё значение
 }
 
 /// Единицы для custom-повтора
@@ -170,7 +170,8 @@ class NotificationItem {
       repeatType: repeatType ?? this.repeatType,
       customRepeatUnit: customRepeatUnit ?? this.customRepeatUnit,
       customRepeatValue: customRepeatValue ?? this.customRepeatValue,
-      repeatIntervalMinutes: repeatIntervalMinutes ?? this.repeatIntervalMinutes,
+      repeatIntervalMinutes:
+          repeatIntervalMinutes ?? this.repeatIntervalMinutes,
       isShown: isShown ?? this.isShown,
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,

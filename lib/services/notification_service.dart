@@ -2,22 +2,27 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
-import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
-import 'package:secretarybird/services/repeat_scheduler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:secretary_bird/models/notification_item.dart';
-import 'package:secretary_bird/storage/notification_storage.dart';
-import 'package:secretary_bird/storage/settings_storage.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/services/repeat_scheduler.dart';
+import 'package:secretary_bird/storage/notification_storage.dart';
+import 'package:secretary_bird/storage/settings_storage.dart';
+
 class NotificationService {
+  NotificationService._internal(this._settings);
+
   static NotificationService? _instance;
-  static Future<NotificationService> getInstance([SettingsStorage? settings]) async {
+  static Future<NotificationService> getInstance([
+    SettingsStorage? settings,
+  ]) async {
     if (_instance == null) {
-      final storage = settings ?? await SettingsStorage.getInstance();
-      _instance = NotificationService._internal(storage);
+      final resolvedSettings = settings ?? await SettingsStorage.getInstance();
+      _instance = NotificationService._internal(resolvedSettings);
     }
+
     return _instance!;
   }
 
@@ -26,8 +31,6 @@ class NotificationService {
   final NotificationStorage _storage = NotificationStorage();
   final SettingsStorage _settings;
 
-  NotificationService._internal(this._settings);
-
   NotificationStorage get storage => _storage;
   SettingsStorage get settings => _settings;
 
@@ -35,127 +38,75 @@ class NotificationService {
   bool _notificationPermissionChecked = false;
   bool _hasNotificationPermission = false;
 
+  Timer? _nativeCheckTimer;
+
+  static const Duration _checkInterval = Duration(seconds: 15);
+  static const Duration _overdueThreshold = Duration(seconds: 5);
+
   Future<void> init() async {
     if (_isInitialized) return;
 
-    tz.initializeTimeZones();
+    tz_data.initializeTimeZones();
     await _storage.init();
 
-    if (!kIsWeb) {
-      await RepeatScheduler.initialize();
-    }
-
     if (kIsWeb) {
-      await _requestWebNotificationPermission();
-      _startWebNotificationTimer();
+      _hasNotificationPermission = true;
+      _notificationPermissionChecked = true;
       _isInitialized = true;
       return;
     }
 
-    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestNotificationsPermission();
-    await androidPlugin?.requestExactAlarmsPermission();
-    _hasNotificationPermission = true;
-    _notificationPermissionChecked = true;
-
-    const AndroidInitializationSettings androidSettings =
+    const androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const DarwinInitializationSettings iosSettings =
-        DarwinInitializationSettings(
+
+    const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
       requestSoundPermission: true,
     );
 
-    const InitializationSettings settings = InitializationSettings(
+    const initializationSettings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
     );
 
-    await _plugin.initialize(settings);
+    await _plugin.initialize(initializationSettings);
+
     await RepeatScheduler.initialize();
+
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+
+    final permission = await androidPlugin?.requestNotificationsPermission();
+
+    _hasNotificationPermission = permission ?? false;
+    _notificationPermissionChecked = true;
+
     _startNativeCheckTimer();
     _isInitialized = true;
   }
 
-  Timer? _webNotificationTimer;
-  Timer? _nativeCheckTimer;
-
-  void _startWebNotificationTimer() {
-    _webNotificationTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      _checkWebNotifications();
-    });
-  }
+  // ---------------------------------------------------------------------------
+  // Регулярная проверка.
+  //
+  // Она нужна для продвижения регулярных повторов, если приложение запущено.
+  // Повторные напоминания до прочтения обрабатывает RepeatScheduler.
+  // ---------------------------------------------------------------------------
 
   void _startNativeCheckTimer() {
-    _nativeCheckTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      _checkUnreadNotifications();
-    });
+    _nativeCheckTimer?.cancel();
+
+    _nativeCheckTimer = Timer.periodic(
+      _checkInterval,
+      (_) {
+        checkUnreadNotifications();
+      },
+    );
   }
 
-  // ==================== WEB ====================
-
-  Future<void> _requestWebNotificationPermission() async {}
-
-  Future<void> _showWebNotification(String title, String body) async {}
-
-  Future<void> _checkWebNotifications() async {
-    final now = DateTime.now();
-    final allItems = _storage.getAll();
-
-    for (final item in allItems) {
-      if (!item.isArchived && !item.isRead && item.scheduledAt.isBefore(now)) {
-        if (now.difference(item.scheduledAt).inSeconds >= 5) {
-          // Спам: если включён и не прочитано — перепланируем
-          if (item.hasSpam && item.repeatIntervalMinutes > 0) {
-            final nextTime = item.scheduledAt.add(
-              Duration(minutes: item.repeatIntervalMinutes),
-            );
-            final updated = item.copyWith(scheduledAt: nextTime);
-            await _storage.save(updated);
-          }
-        }
-      }
-    }
-  }
-
-  // ==================== NATIVE ====================
-
-  /// Проверка непрочитанных уведомлений: спам + перепланирование регулярных
-  Future<void> _checkUnreadNotifications() async {
-    final now = DateTime.now();
-    final allItems = _storage.getAll();
-
-    for (final item in allItems) {
-      if (!item.isArchived && !item.isRead && item.scheduledAt.isBefore(now)) {
-        if (now.difference(item.scheduledAt).inSeconds >= 5) {
-          // Спам: перепланируем на следующий интервал
-          if (item.hasSpam && item.repeatIntervalMinutes > 0) {
-            final nextTime = item.scheduledAt.add(
-              Duration(minutes: item.repeatIntervalMinutes),
-            );
-            final updated = item.copyWith(scheduledAt: nextTime);
-            await _storage.save(updated);
-            await cancelScheduled(item.id);
-            await _scheduleNotification(updated);
-          }
-          // Регулярный повтор: перепланируем на следующий день/неделю/месяц
-          if (item.hasRepeat && !item.hasSpam) {
-            final nextTime = _getNextScheduledDate(item);
-            if (nextTime.isAfter(now)) {
-              final updated = item.copyWith(scheduledAt: nextTime);
-              await _storage.save(updated);
-              await cancelScheduled(item.id);
-              await _scheduleNotification(updated);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // ==================== СОЗДАНИЕ ====================
+  // ---------------------------------------------------------------------------
+  // Создание уведомления.
+  // ---------------------------------------------------------------------------
 
   Future<NotificationItem> createNotification({
     required String title,
@@ -171,9 +122,20 @@ class NotificationService {
     String vibrationPatternName = 'medium',
     List<int> vibrationPattern = const [100, 500],
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.remainder(1000000);
+    _ensureInitialized();
+
+    final now = DateTime.now();
+
+    final id = now.millisecondsSinceEpoch.remainder(1000000);
+
+    // Не перезаписываем существующее уведомление при совпадении ID.
+    var uniqueId = id;
+    while (_storage.getById(uniqueId) != null) {
+      uniqueId = (uniqueId + 1) % 1000000;
+    }
+
     final item = NotificationItem(
-      id: id,
+      id: uniqueId,
       title: title,
       body: body,
       scheduledAt: scheduledAt,
@@ -181,7 +143,7 @@ class NotificationService {
       customRepeatUnit: customRepeatUnit,
       customRepeatValue: customRepeatValue,
       repeatIntervalMinutes: repeatIntervalMinutes,
-      createdAt: DateTime.now(),
+      createdAt: now,
       soundName: soundName,
       soundType: soundType,
       vibrationEnabled: vibrationEnabled,
@@ -191,20 +153,31 @@ class NotificationService {
 
     await _storage.save(item);
     await _scheduleNotification(item);
+    await _syncRepeatScheduler(item);
+
     return item;
   }
 
-  // ==================== ПЛАНИРОВАНИЕ ====================
+  void _ensureInitialized() {
+    if (!_isInitialized) {
+      throw StateError(
+        'NotificationService.init() must be called before using the service.',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Планирование первоначального или регулярного уведомления.
+  // Этот метод не создаёт цепочку повторных напоминаний.
+  // ---------------------------------------------------------------------------
 
   Future<void> _scheduleNotification(NotificationItem item) async {
-    if (kIsWeb) return;
+    if (kIsWeb || item.isArchived || item.isRead) return;
 
-    final location = tz.local;
-    final tz.TZDateTime scheduledTZ =
-        tz.TZDateTime.from(item.scheduledAt, location);
-
-    final androidSound = _getAndroidSound(item);
-    final vibrationPattern = _getVibrationPattern(item);
+    final scheduledTime = tz.TZDateTime.from(
+      item.scheduledAt,
+      tz.local,
+    );
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -214,21 +187,26 @@ class NotificationService {
         importance: Importance.max,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
-        sound: androidSound,
-        vibrationPattern: vibrationPattern,
+        sound: _getAndroidSound(item),
+        vibrationPattern: _getVibrationPattern(item),
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,
         presentSound: true,
-        sound: item.soundType == 'custom' ? item.soundName : 'default',
+        sound: item.soundType == 'custom' ? item.soundName : null,
       ),
     );
 
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestExactAlarmsPermission();
 
-    final mode = _settings.useExactAlarm
+    final exact = _settings.useExactAlarm;
+
+    if (exact) {
+      await androidPlugin?.requestExactAlarmsPermission();
+    }
+
+    final scheduleMode = exact
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
@@ -236,243 +214,396 @@ class NotificationService {
       item.id,
       item.title,
       item.body,
-      scheduledTZ,
+      scheduledTime,
       details,
-      androidScheduleMode: mode,
+      androidScheduleMode: scheduleMode,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
+      payload: item.id.toString(),
     );
   }
 
-  AndroidNotificationSound? _getAndroidSound(NotificationItem item) {
+  AndroidNotificationSound? _getAndroidSound(
+    NotificationItem item,
+  ) {
     if (item.soundType == 'custom') {
       return UriAndroidNotificationSound(item.soundName);
-    } else if (item.soundName == 'default') {
-      return null;
-    } else {
-      return UriAndroidNotificationSound(item.soundName);
     }
+
+    if (item.soundName == 'default') {
+      return null;
+    }
+
+    return UriAndroidNotificationSound(item.soundName);
   }
 
   Int64List? _getVibrationPattern(NotificationItem item) {
-    if (item.vibrationEnabled) {
-      return Int64List.fromList(item.vibrationPattern);
-    }
-    return null;
+    if (!item.vibrationEnabled) return null;
+
+    return Int64List.fromList(item.vibrationPattern);
   }
 
-  /// Вычисляет следующую дату для регулярного повтора
+  // ---------------------------------------------------------------------------
+  // Повторные напоминания до прочтения.
+  // ---------------------------------------------------------------------------
+
+  Future<void> _syncRepeatScheduler(NotificationItem item) async {
+    if (kIsWeb) return;
+
+    if (item.isArchived || item.isRead || !item.hasSpam) {
+      await RepeatScheduler.cancel(item.id);
+      return;
+    }
+
+    if (item.repeatIntervalMinutes <= 0) {
+      await RepeatScheduler.cancel(item.id);
+      return;
+    }
+
+    await RepeatScheduler.scheduleNext(
+      item,
+      exact: _settings.useExactAlarm,
+    );
+  }
+
+  Future<void> _cancelItemSchedules(int id) async {
+    await _plugin.cancel(id);
+
+    if (!kIsWeb) {
+      await RepeatScheduler.cancel(id);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Регулярные повторы: daily, weekly, monthly, custom.
+  // Повторы до прочтения здесь намеренно не обрабатываются.
+  // ---------------------------------------------------------------------------
+
+  Future<void> checkUnreadNotifications() async {
+    if (!_isInitialized || kIsWeb) return;
+
+    final now = DateTime.now();
+    final allItems = _storage.getAll();
+
+    for (final item in allItems) {
+      if (item.isArchived || item.isRead || item.hasSpam) {
+        continue;
+      }
+
+      if (!item.hasRepeat) continue;
+
+      if (now.difference(item.scheduledAt) < _overdueThreshold) {
+        continue;
+      }
+
+      var nextTime = _getNextScheduledDate(item);
+
+      // Если приложение долго не запускалось, пропускаем прошедшие
+      // даты до ближайшей будущей, не создавая бесконечный цикл.
+      var attempts = 0;
+      while (!nextTime.isAfter(now) && attempts < 1000) {
+        final temporary = item.copyWith(scheduledAt: nextTime);
+        final advanced = _getNextScheduledDate(temporary);
+
+        if (!advanced.isAfter(nextTime)) break;
+
+        nextTime = advanced;
+        attempts++;
+      }
+
+      if (!nextTime.isAfter(now)) continue;
+
+      final updated = item.copyWith(
+        scheduledAt: nextTime,
+        isShown: false,
+      );
+
+      await _storage.save(updated);
+      await _plugin.cancel(item.id);
+      await _scheduleNotification(updated);
+    }
+  }
+
   DateTime _getNextScheduledDate(NotificationItem item) {
+    final scheduledAt = item.scheduledAt;
+
     switch (item.repeatType) {
+      case RepeatType.none:
+        return scheduledAt;
+
       case RepeatType.daily:
-        return item.scheduledAt.add(const Duration(days: 1));
+        return scheduledAt.add(const Duration(days: 1));
+
       case RepeatType.weekly:
-        return item.scheduledAt.add(const Duration(days: 7));
+        return scheduledAt.add(const Duration(days: 7));
+
       case RepeatType.monthly:
-        return DateTime(
-          item.scheduledAt.year,
-          item.scheduledAt.month + 1,
-          item.scheduledAt.day,
-          item.scheduledAt.hour,
-          item.scheduledAt.minute,
-        );
+        return _addMonthsClamped(scheduledAt, 1);
+
       case RepeatType.custom:
-        final value = item.customRepeatValue.clamp(1, 365);
+        final value = item.customRepeatValue.clamp(1, 365).toInt();
+
         switch (item.customRepeatUnit) {
           case RepeatUnit.days:
-            return item.scheduledAt.add(Duration(days: value));
+            return scheduledAt.add(Duration(days: value));
+
           case RepeatUnit.weeks:
-            return item.scheduledAt.add(Duration(days: value * 7));
+            return scheduledAt.add(Duration(days: value * 7));
+
           case RepeatUnit.months:
-            return DateTime(
-              item.scheduledAt.year,
-              item.scheduledAt.month + value,
-              item.scheduledAt.day,
-              item.scheduledAt.hour,
-              item.scheduledAt.minute,
-            );
+            return _addMonthsClamped(scheduledAt, value);
         }
-      case RepeatType.none:
-        return item.scheduledAt;
     }
   }
 
-  // ==================== УПРАВЛЕНИЕ ====================
+  DateTime _addMonthsClamped(DateTime date, int months) {
+    final targetMonth = date.month - 1 + months;
+    final targetYear = date.year + targetMonth ~/ 12;
+    final normalizedMonth = targetMonth % 12 + 1;
+
+    final lastDayOfMonth = DateTime(
+      targetYear,
+      normalizedMonth + 1,
+      0,
+    ).day;
+
+    final day = date.day > lastDayOfMonth ? lastDayOfMonth : date.day;
+
+    return DateTime(
+      targetYear,
+      normalizedMonth,
+      day,
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Отмена расписания.
+  // ---------------------------------------------------------------------------
 
   Future<void> cancelScheduled(int id) async {
-    if (!kIsWeb) await _plugin.cancel(id);
+    if (!kIsWeb) {
+      await _plugin.cancel(id);
+    }
   }
 
   Future<void> cancelAll() async {
-    if (!kIsWeb) await _plugin.cancelAll();
+    if (kIsWeb) return;
+
+    await _plugin.cancelAll();
+    await RepeatScheduler.cancelAll();
   }
 
   void dispose() {
-    _webNotificationTimer?.cancel();
     _nativeCheckTimer?.cancel();
-    _webNotificationTimer = null;
     _nativeCheckTimer = null;
   }
 
-  /// Архивирует одноразовое уведомление (галочка)
-  Future<void> archiveOneTime(int id) async {
-    final item = _storage.getById(id);
-    if (item != null) {
-      final updated = item.copyWith(
-        isRead: true,
-        isArchived: true,
-        archivedAt: DateTime.now(),
-      );
-      await _storage.save(updated);
-      await cancelScheduled(id);
-    }
-  }
+  // ---------------------------------------------------------------------------
+  // Архивация и прочтение.
+  // ---------------------------------------------------------------------------
 
-  /// Reload: перепланирует на следующий интервал + отключает спам
-  Future<void> reloadNotification(int id) async {
+  Future<void> archiveOneTime(int id) async {
     final item = _storage.getById(id);
     if (item == null) return;
 
-    // Перепланируем на следующий интервал
-    final nextTime = _getNextScheduledDate(item);
     final updated = item.copyWith(
-      scheduledAt: nextTime,
-      repeatIntervalMinutes: 0, // Отключаем спам
+      isRead: true,
+      isArchived: true,
+      archivedAt: DateTime.now(),
     );
+
     await _storage.save(updated);
-
-    // Перепланируем уведомление
-    await cancelScheduled(item.id);
-    await _scheduleNotification(updated);
+    await _cancelItemSchedules(id);
   }
 
-  /// Перемещает в архив
   Future<void> archiveNotification(int id) async {
-    await _storage.archive(id);
-    await cancelScheduled(id);
+    final item = _storage.getById(id);
+    if (item == null) return;
+
+    final updated = item.copyWith(
+      isRead: true,
+      isArchived: true,
+      archivedAt: DateTime.now(),
+    );
+
+    await _storage.save(updated);
+    await _cancelItemSchedules(id);
   }
 
-  /// Архивирует все непрочитанные
   Future<void> archiveAllShown() async {
     final shown = getShown();
+
     for (final item in shown) {
       final updated = item.copyWith(
         isRead: true,
         isArchived: true,
         archivedAt: DateTime.now(),
       );
+
       await _storage.save(updated);
-      await cancelScheduled(item.id);
+      await _cancelItemSchedules(item.id);
     }
   }
 
-  /// Возвращает из архива
+  Future<void> markAsRead(int id) async {
+    final item = _storage.getById(id);
+    if (item == null) return;
+
+    final updated = item.copyWith(
+      isRead: true,
+      lastShownAt: DateTime.now(),
+    );
+
+    await _storage.save(updated);
+    await _cancelItemSchedules(id);
+  }
+
   Future<void> markAsUnread(int id) async {
     final item = _storage.getById(id);
-    if (item != null) {
-      final updated = item.copyWith(
-        isRead: false,
-        isArchived: false,
-        archivedAt: null,
-      );
-      await _storage.save(updated);
+    if (item == null) return;
+
+    // Примечание: текущая модель copyWith() не умеет очищать
+    // archivedAt через archivedAt: null. Это исправление нужно
+    // внести в notification_item.dart отдельно.
+    final updated = item.copyWith(
+      isRead: false,
+      isArchived: false,
+    );
+
+    await _storage.save(updated);
+
+    if (updated.scheduledAt.isAfter(DateTime.now())) {
+      await _scheduleNotification(updated);
     }
+
+    await _syncRepeatScheduler(updated);
   }
 
-  /// Удаляет уведомление
+  Future<void> reloadNotification(int id) async {
+    final item = _storage.getById(id);
+    if (item == null) return;
+
+    final now = DateTime.now();
+
+    final nextTime = item.hasRepeat
+        ? _getNextScheduledDate(item)
+        : now.add(const Duration(minutes: 1));
+
+    final updated = item.copyWith(
+      scheduledAt: nextTime.isAfter(now)
+          ? nextTime
+          : now.add(const Duration(minutes: 1)),
+      repeatIntervalMinutes: 0,
+      isRead: false,
+      isArchived: false,
+    );
+
+    await _storage.save(updated);
+    await _cancelItemSchedules(id);
+    await _scheduleNotification(updated);
+  }
+
   Future<void> deleteNotification(int id) async {
-    await cancelScheduled(id);
+    await _cancelItemSchedules(id);
     await _storage.delete(id);
   }
 
-  /// Очищает просроченные архивные
   Future<void> cleanupExpired() async {
     await _storage.deleteExpired();
   }
 
-  // ==================== ЗАПРОСЫ ====================
+  // ---------------------------------------------------------------------------
+  // Получение уведомлений.
+  // ---------------------------------------------------------------------------
 
   List<NotificationItem> getUpcoming() => _storage.getUpcoming();
+
   List<NotificationItem> getArchived() => _storage.getArchived();
+
   List<NotificationItem> getScheduled() => _storage.getScheduled();
+
   List<NotificationItem> getShown() => _storage.getShown();
+
   List<NotificationItem> getRegular() => _storage.getRegular();
+
   List<NotificationItem> getOneTime() => _storage.getOneTime();
 
-  Future<void> checkUnreadNotifications() async {
-    final now = DateTime.now();
-    final allItems = _storage.getAll();
-
-    for (final item in allItems) {
-      if (!item.isArchived && !item.isRead && item.scheduledAt.isBefore(now)) {
-        if (now.difference(item.scheduledAt).inSeconds >= 5) {
-          // Спам
-          if (item.hasSpam && item.repeatIntervalMinutes > 0) {
-            final nextTime = item.scheduledAt.add(
-              Duration(minutes: item.repeatIntervalMinutes),
-            );
-            final updated = item.copyWith(scheduledAt: nextTime);
-            await _storage.save(updated);
-            await cancelScheduled(item.id);
-            await _scheduleNotification(updated);
-          }
-          // Регулярный повтор
-          if (item.hasRepeat && !item.hasSpam) {
-            final nextTime = _getNextScheduledDate(item);
-            if (nextTime.isAfter(now)) {
-              final updated = item.copyWith(scheduledAt: nextTime);
-              await _storage.save(updated);
-              await cancelScheduled(item.id);
-              await _scheduleNotification(updated);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // ==================== РАЗРЕШЕНИЯ ====================
+  // ---------------------------------------------------------------------------
+  // Разрешения.
+  // ---------------------------------------------------------------------------
 
   bool get hasNotificationPermission => _hasNotificationPermission;
+
   bool get isNotificationPermissionChecked => _notificationPermissionChecked;
 
   Future<bool> requestNotificationPermission() async {
     if (kIsWeb) {
       _hasNotificationPermission = true;
+      _notificationPermissionChecked = true;
       return true;
     }
+
     try {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
+
       final granted =
           await androidPlugin?.requestNotificationsPermission() ?? false;
+
       _hasNotificationPermission = granted;
       _notificationPermissionChecked = true;
+
       return granted;
     } catch (_) {
+      _notificationPermissionChecked = true;
+
+      _hasNotificationPermission = false;
       return false;
     }
   }
 
   Future<bool> requestExactAlarmsPermission() async {
     if (kIsWeb) return false;
+
     try {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
+
       return await androidPlugin?.requestExactAlarmsPermission() ?? false;
     } catch (_) {
       return false;
     }
   }
 
-  /// Перепланирует все будущие уведомления
+  // ---------------------------------------------------------------------------
+  // Восстановление расписания.
+  // ---------------------------------------------------------------------------
+
   Future<void> rescheduleAll() async {
-    final all = getUpcoming();
-    await cancelAll();
-    for (final item in all) {
-      if (item.scheduledAt.isAfter(DateTime.now())) {
+    if (kIsWeb) return;
+
+    await _plugin.cancelAll();
+    await RepeatScheduler.cancelAll();
+
+    final now = DateTime.now();
+
+    for (final item in _storage.getAll()) {
+      if (item.isArchived || item.isRead) continue;
+
+      if (item.scheduledAt.isAfter(now)) {
         await _scheduleNotification(item);
       }
+
+      if (item.hasSpam) {
+        await _syncRepeatScheduler(item);
+      }
     }
+
+    await checkUnreadNotifications();
   }
 }

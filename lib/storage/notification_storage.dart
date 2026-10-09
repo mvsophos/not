@@ -70,9 +70,7 @@ class NotificationStorage {
   List<NotificationItem> getScheduled() {
     final now = DateTime.now();
     return getAll().where((item) {
-      return item.scheduledAt.isAfter(now) &&
-          !item.isRead &&
-          !item.isArchived;
+      return item.scheduledAt.isAfter(now) && !item.isRead && !item.isArchived;
     }).toList();
   }
 
@@ -90,18 +88,14 @@ class NotificationStorage {
   /// Regular (повторяющиеся): не в архиве, не прочитано, с регулярным повтором
   List<NotificationItem> getRegular() {
     return getAll().where((item) {
-      return !item.isArchived &&
-          !item.isRead &&
-          item.hasRepeat;
+      return !item.isArchived && !item.isRead && item.hasRepeat;
     }).toList();
   }
 
   /// One-time (одноразовые): не в архиве, не прочитано, без регулярного повтора
   List<NotificationItem> getOneTime() {
     return getAll().where((item) {
-      return !item.isArchived &&
-          !item.isRead &&
-          !item.hasRepeat;
+      return !item.isArchived && !item.isRead && !item.hasRepeat;
     }).toList();
   }
 

@@ -25,7 +25,8 @@ Future<void> main() async {
     path: 'assets/lang',
     useOnlyLangCode: true,
     startLocale: AppLanguageConfig.getLocale(language),
-    saveLocale: false, // Отключаем сохранение в SharedPreferences, всегда используем Hive
+    saveLocale:
+        false, // Отключаем сохранение в SharedPreferences, всегда используем Hive
     child: MyApp(
       themeColor: themeColor,
       language: language,

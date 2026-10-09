@@ -171,9 +171,8 @@ class _CreatePageState extends State<CreatePage> {
         repeatType: _repeatType,
         customRepeatUnit: _customRepeatUnit,
         customRepeatValue: _customRepeatValue,
-        repeatIntervalMinutes: _spamEnabled
-            ? _spamInterval.toInt().clamp(1, 1440)
-            : 0,
+        repeatIntervalMinutes:
+            _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
         soundName: soundName,
         soundType: soundType,
         vibrationEnabled: _vibrationEnabled,
@@ -186,8 +185,8 @@ class _CreatePageState extends State<CreatePage> {
         _showSuccess(context.tr('create_success'));
       }
     } catch (e) {
-      _showError(context.tr('create_error_generic',
-          namedArgs: {'e': e.toString()}));
+      _showError(
+          context.tr('create_error_generic', namedArgs: {'e': e.toString()}));
     }
   }
 
@@ -213,10 +212,9 @@ class _CreatePageState extends State<CreatePage> {
             Navigator.pop(context);
           },
         ),
-        title: Text(
-            widget.initialItem != null
-                ? context.tr('create_edit_title')
-                : context.tr('create_title')),
+        title: Text(widget.initialItem != null
+            ? context.tr('create_edit_title')
+            : context.tr('create_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.check, color: Colors.blue),
@@ -338,7 +336,8 @@ class _CreatePageState extends State<CreatePage> {
                           value: _repeatType != RepeatType.none,
                           onChanged: (val) {
                             setState(() {
-                              _repeatType = val ? RepeatType.weekly : RepeatType.none;
+                              _repeatType =
+                                  val ? RepeatType.weekly : RepeatType.none;
                             });
                           },
                         ),
@@ -357,7 +356,8 @@ class _CreatePageState extends State<CreatePage> {
                             .map((type) {
                           return DropdownMenuItem(
                             value: type,
-                            child: Text(context.tr('create_repeat_${type.name}')),
+                            child:
+                                Text(context.tr('create_repeat_${type.name}')),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -392,7 +392,8 @@ class _CreatePageState extends State<CreatePage> {
                                 items: RepeatUnit.values.map((unit) {
                                   return DropdownMenuItem(
                                     value: unit,
-                                    child: Text(context.tr('create_unit_${unit.name}')),
+                                    child: Text(
+                                        context.tr('create_unit_${unit.name}')),
                                   );
                                 }).toList(),
                                 onChanged: (val) {
