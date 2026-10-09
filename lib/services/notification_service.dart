@@ -473,6 +473,7 @@ class NotificationService {
     final updated = item.copyWith(
       isRead: false,
       isArchived: false,
+      clearArchivedAt: true,
     );
 
     await _storage.save(updated);
