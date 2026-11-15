@@ -48,7 +48,7 @@
   "create_unit_weeks": "Semaines",
   "create_unit_months": "Mois",
   "create_spam_title": "Spam (rappel si non lu)",
-  "create_spam_desc": "Envoyer un rappel toutes les N minutes si non lu",
+  "create_spam_desc": "Envoyer un rappel toutes les N minutes si non lu, arrêt après 60 min au total",
   "create_sound_title": "Son de notification",
   "create_builtin_sound": "Son intégré",
   "create_custom_sound": "Utiliser un son personnalisé",

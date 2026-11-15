@@ -299,7 +299,10 @@ class NotificationService {
   // Повторные напоминания до прочтения.
   // ---------------------------------------------------------------------------
 
-  Future<void> _syncRepeatScheduler(NotificationItem item) async {
+  Future<void> _syncRepeatScheduler(
+    NotificationItem item, {
+    bool resetSpamWindow = false,
+  }) async {
     debugPrint('FUCKOFF');
     if (kIsWeb) return;
 
@@ -316,6 +319,7 @@ class NotificationService {
     await RepeatScheduler.scheduleNext(
       item,
       exact: _settings.useExactAlarm,
+      resetWindow: resetSpamWindow,
     );
   }
 
@@ -552,14 +556,18 @@ class NotificationService {
       scheduledAt: nextTime.isAfter(now)
           ? nextTime
           : now.add(const Duration(minutes: 1)),
-      repeatIntervalMinutes: 0,
+      isShown: false,
       isRead: false,
       isArchived: false,
+      clearArchivedAt: true,
     );
 
     await _storage.save(updated);
     await _cancelItemSchedules(id);
     await _scheduleNotification(updated);
+
+    // Спам продолжается с новым интервалом-окном от новой даты.
+    await _syncRepeatScheduler(updated, resetSpamWindow: true);
   }
 
   Future<void> deleteNotification(int id) async {

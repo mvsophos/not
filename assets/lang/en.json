@@ -103,5 +103,5 @@
   "create_unit_weeks": "Weeks",
   "create_unit_months": "Months",
   "create_spam_title": "Spam (reminder if unread)",
-  "create_spam_desc": "Send reminder every N minutes if not read"
+  "create_spam_desc": "Send reminder every N minutes if not read, stops after 60 min total"
 }
