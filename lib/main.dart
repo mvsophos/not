@@ -60,6 +60,14 @@ class _MyAppState extends State<MyApp> {
     _themeColor = widget.themeColor;
     _language = widget.language;
     _loadTheme();
+    // Надёжное восстановление языка: startLocale у EasyLocalization
+    // работает не всегда, поэтому после первого кадра применяем локаль
+    // из Hive явно. Hive — единственный источник истины для настроек.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.setLocale(AppLanguageConfig.getLocale(_language));
+      }
+    });
   }
 
   Future<void> _loadTheme() async {
