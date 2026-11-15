@@ -30,6 +30,10 @@ class NotificationItem {
   // Интервал повтора (спам) — каждые N минут, если не прочитано
   final int repeatIntervalMinutes;
 
+  // Перепланировать сразу при срабатывании (для повторяющихся).
+  // false — ждать ручного перезапуска кнопкой с двойной стрелкой.
+  final bool autoReplanOnShow;
+
   // Статус
   final bool isShown;
   final bool isRead;
@@ -56,6 +60,7 @@ class NotificationItem {
     this.customRepeatUnit = RepeatUnit.weeks,
     this.customRepeatValue = 1,
     this.repeatIntervalMinutes = 0,
+    this.autoReplanOnShow = false,
     this.isShown = false,
     this.isRead = false,
     this.isArchived = false,
@@ -85,6 +90,7 @@ class NotificationItem {
       'customRepeatUnit': customRepeatUnit.name,
       'customRepeatValue': customRepeatValue,
       'repeatIntervalMinutes': repeatIntervalMinutes,
+      'autoReplanOnShow': autoReplanOnShow,
       'isShown': isShown,
       'isRead': isRead,
       'isArchived': isArchived,
@@ -127,6 +133,7 @@ class NotificationItem {
       customRepeatUnit: repeatUnit,
       customRepeatValue: map['customRepeatValue'] as int? ?? 1,
       repeatIntervalMinutes: map['repeatIntervalMinutes'] as int? ?? 0,
+      autoReplanOnShow: map['autoReplanOnShow'] as bool? ?? false,
       isShown: map['isShown'] as bool? ?? false,
       isRead: map['isRead'] as bool,
       isArchived: map['isArchived'] as bool,
@@ -153,6 +160,7 @@ class NotificationItem {
     RepeatUnit? customRepeatUnit,
     int? customRepeatValue,
     int? repeatIntervalMinutes,
+    bool? autoReplanOnShow,
     bool? isShown,
     bool? isRead,
     bool? isArchived,
@@ -175,6 +183,7 @@ class NotificationItem {
       customRepeatValue: customRepeatValue ?? this.customRepeatValue,
       repeatIntervalMinutes:
           repeatIntervalMinutes ?? this.repeatIntervalMinutes,
+      autoReplanOnShow: autoReplanOnShow ?? this.autoReplanOnShow,
       isShown: isShown ?? this.isShown,
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,

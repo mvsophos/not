@@ -482,7 +482,7 @@ class _NotificationCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Icon(
                     item.hasRepeat
-                        ? Icons.refresh
+                        ? Icons.autorenew
                         : Icons.check_box_outline_blank,
                     color:
                         item.hasRepeat ? Colors.blue[700] : Colors.orange[700],

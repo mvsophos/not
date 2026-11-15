@@ -116,6 +116,7 @@ class NotificationService {
     RepeatUnit customRepeatUnit = RepeatUnit.weeks,
     int customRepeatValue = 1,
     int repeatIntervalMinutes = 0,
+    bool autoReplanOnShow = false,
     String soundName = 'default',
     String soundType = 'default',
     bool vibrationEnabled = true,
@@ -143,6 +144,7 @@ class NotificationService {
       customRepeatUnit: customRepeatUnit,
       customRepeatValue: customRepeatValue,
       repeatIntervalMinutes: repeatIntervalMinutes,
+      autoReplanOnShow: autoReplanOnShow,
       createdAt: now,
       soundName: soundName,
       soundType: soundType,
@@ -190,6 +192,7 @@ class NotificationService {
         customRepeatUnit: updated.customRepeatUnit,
         customRepeatValue: updated.customRepeatValue,
         repeatIntervalMinutes: updated.repeatIntervalMinutes,
+        autoReplanOnShow: updated.autoReplanOnShow,
         soundName: updated.soundName,
         soundType: updated.soundType,
         vibrationEnabled: updated.vibrationEnabled,
@@ -348,6 +351,11 @@ class NotificationService {
       }
 
       if (!item.hasRepeat) continue;
+
+      // Перепланировать сразу — только если включена галочка
+      // "перепланировать при срабатывании". Иначе ждём ручного
+      // перезапуска кнопкой с двойной стрелкой.
+      if (!item.autoReplanOnShow) continue;
 
       if (now.difference(item.scheduledAt) < _overdueThreshold) {
         continue;

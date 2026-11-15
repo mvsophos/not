@@ -103,5 +103,7 @@
   "create_unit_weeks": "Weeks",
   "create_unit_months": "Months",
   "create_spam_title": "Spam (reminder if unread)",
-  "create_spam_desc": "Send reminder every N minutes if not read, stops after 60 min total"
+  "create_spam_desc": "Send reminder every N minutes if not read, stops after 60 min total",
+  "create_autoreplan_title": "Replan immediately",
+  "create_autoreplan_desc": "Schedule the next occurrence as soon as the notification fires (otherwise replan manually with the round arrow button)"
 }

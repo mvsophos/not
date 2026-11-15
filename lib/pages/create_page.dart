@@ -29,6 +29,9 @@ class _CreatePageState extends State<CreatePage> {
   bool _spamEnabled = false;
   double _spamInterval = 5.0;
 
+  // Перепланировать сразу при срабатывании (для повторяющихся)
+  bool _autoReplanOnShow = false;
+
   // Звук
   String _selectedSound = 'default';
   // ignore: unused_field
@@ -67,6 +70,7 @@ class _CreatePageState extends State<CreatePage> {
       _customRepeatValue = item.customRepeatValue;
       _spamEnabled = item.hasSpam;
       _spamInterval = item.repeatIntervalMinutes.toDouble();
+      _autoReplanOnShow = item.autoReplanOnShow;
       _selectedSound = item.soundName;
       _soundType = item.soundType;
       _vibrationEnabled = item.vibrationEnabled;
@@ -171,6 +175,7 @@ class _CreatePageState extends State<CreatePage> {
           customRepeatValue: _customRepeatValue,
           repeatIntervalMinutes:
               _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          autoReplanOnShow: _repeatType != RepeatType.none && _autoReplanOnShow,
           soundName: soundName,
           soundType: soundType,
           vibrationEnabled: _vibrationEnabled,
@@ -191,6 +196,7 @@ class _CreatePageState extends State<CreatePage> {
           customRepeatValue: _customRepeatValue,
           repeatIntervalMinutes:
               _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          autoReplanOnShow: _repeatType != RepeatType.none && _autoReplanOnShow,
           soundName: soundName,
           soundType: soundType,
           vibrationEnabled: _vibrationEnabled,
@@ -423,6 +429,22 @@ class _CreatePageState extends State<CreatePage> {
                           ],
                         ),
                       ],
+                    const SizedBox(height: 8),
+                    // Автоперепланирование при срабатывании
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _autoReplanOnShow,
+                      onChanged: (val) {
+                        setState(() => _autoReplanOnShow = val ?? false);
+                      },
+                      title: Text(context.tr('create_autoreplan_title')),
+                      subtitle: Text(
+                        context.tr('create_autoreplan_desc'),
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.grey),
+                      ),
+                    ),
                     ],
                     const Divider(),
                     // Спам

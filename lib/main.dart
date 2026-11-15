@@ -64,8 +64,12 @@ class _MyAppState extends State<MyApp> {
     // работает не всегда, поэтому после первого кадра применяем локаль
     // из Hive явно. Hive — единственный источник истины для настроек.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (!mounted) return;
+      try {
         context.setLocale(AppLanguageConfig.getLocale(_language));
+      } catch (_) {
+        // Провайдер EasyLocalization недоступен (например, в тестах) —
+        // используем значение startLocale.
       }
     });
   }
