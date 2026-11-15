@@ -248,6 +248,7 @@ class NotificationService {
   // ---------------------------------------------------------------------------
 
   Future<void> _syncRepeatScheduler(NotificationItem item) async {
+    debugPrint('FUCKOFF');
     if (kIsWeb) return;
 
     if (item.isArchived || item.isRead || !item.hasSpam) {

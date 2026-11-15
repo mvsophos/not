@@ -27,9 +27,12 @@ class NotificationStorage {
 
   Future<void> saveAll(List<NotificationItem> items) async {
     if (!_isInitialized || _box == null) return;
-    for (final item in items) {
-      await _box!.put(item.id, jsonEncode(item.toMap()));
-    }
+
+    final entries = <String, String>{
+      for (final item in items) item.id.toString(): jsonEncode(item.toMap()),
+    };
+
+    await _box!.putAll(entries);
   }
 
   NotificationItem? getById(int id) {
@@ -124,11 +127,17 @@ class NotificationStorage {
 
   Future<void> archive(int id) async {
     if (!_isInitialized || _box == null) return;
+
     final item = getById(id);
-    if (item != null) {
-      final updated = item.copyWith(isArchived: true);
-      await save(updated);
-    }
+    if (item == null) return;
+
+    final updated = item.copyWith(
+      isRead: true,
+      isArchived: true,
+      archivedAt: DateTime.now(),
+    );
+
+    await save(updated);
   }
 
   Future<void> markAsRead(int id) async {

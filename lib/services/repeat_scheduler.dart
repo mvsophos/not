@@ -32,6 +32,7 @@ class RepeatScheduler {
     NotificationItem item, {
     required bool exact,
   }) async {
+    debugPrint('SCHEDULE NEXT: id=${item.id}, spam=${item.repeatIntervalMinutes}, scheduled=${item.scheduledAt}');
     if (kIsWeb || !item.hasSpam) return;
 
     final prefs = await SharedPreferences.getInstance();
@@ -66,7 +67,7 @@ class RepeatScheduler {
       Duration(minutes: item.repeatIntervalMinutes),
     );
 
-    await AndroidAlarmManager.oneShotAt(
+    final scheduled = await AndroidAlarmManager.oneShotAt(
       nextTime,
       item.id,
       _repeatAlarmCallback,
@@ -75,6 +76,7 @@ class RepeatScheduler {
       wakeup: true,
       rescheduleOnReboot: true,
     );
+    print('SPAM_DEBUG: alarm sched=$scheduled, id=${item.id}, nexttime=$nextTime, exact=$exact');
   }
 
   /// Полностью останавливает повторение конкретного уведомления.
@@ -124,6 +126,7 @@ class RepeatScheduler {
   /// background isolate.
   @pragma('vm:entry-point')
   static Future<void> _repeatAlarmCallback(int id) async {
+    debugPrint('Repeat Alarm fired: id=$id');
     DartPluginRegistrant.ensureInitialized();
 
     final prefs = await SharedPreferences.getInstance();
@@ -205,6 +208,7 @@ class RepeatScheduler {
     // в "обновление" существующего notification.
     await plugin.cancel(id);
 
+    debugPrint('repear callback fired id=${id}');
     // Показываем новое уведомление с тем же логическим ID.
     await plugin.show(
       id,
