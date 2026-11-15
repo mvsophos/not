@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:secretary_bird/storage/settings_storage.dart';
@@ -9,7 +11,12 @@ void main() {
   // поэтому весь сценарий "сохранил -> перезапустил -> прочитал"
   // имитируется на одном боксе: запись, сброс singleton и повторное чтение.
   TestWidgetsFlutterBinding.ensureInitialized();
-  Hive.init('/tmp/opencode/hive_settings_test');
+
+  late final Directory tempDir;
+  setUpAll(() async {
+    tempDir = await Directory.systemTemp.createTemp('hive_settings_test');
+    Hive.init(tempDir.path);
+  });
 
   Future<void> freshStart() async {
     await Hive.deleteBoxFromDisk('settings');
@@ -24,6 +31,7 @@ void main() {
 
   tearDownAll(() async {
     await Hive.deleteBoxFromDisk('settings');
+    await tempDir.delete(recursive: true);
   });
 
   test('настройки сохраняются в Hive и читаются после перезапуска', () async {

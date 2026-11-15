@@ -1,0 +1,84 @@
+name: CI
+
+# Workflow запускается на каждый push, на pull request
+# и вручную из интерфейса CI/CD (workflow_dispatch).
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Статический анализ
+  # ---------------------------------------------------------------------------
+  analyze:
+    name: Анализ кода (flutter analyze)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
+
+      - name: Установка Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Версия соответствует локальной среде разработки.
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: Зависимости
+        run: flutter pub get
+
+      - name: Анализ
+        run: flutter analyze --no-pub --fatal-infos
+
+  # ---------------------------------------------------------------------------
+  # Тесты
+  # ---------------------------------------------------------------------------
+  test:
+    name: Тесты (flutter test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
+
+      - name: Установка Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: Зависимости
+        run: flutter pub get
+
+      - name: Тесты
+        run: flutter test
+
+  # ---------------------------------------------------------------------------
+  # Сборка release-APK (только после успешного анализа и тестов)
+  # ---------------------------------------------------------------------------
+  build:
+    name: Сборка release-APK
+    needs: [analyze, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Клонирование репозитория
+        uses: actions/checkout@v4
+
+      - name: Установка Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: Зависимости
+        run: flutter pub get
+
+      - name: Сборка
+        run: flutter build apk --release
+
+      - name: Публикация артефакта
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

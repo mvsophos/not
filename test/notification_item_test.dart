@@ -83,4 +83,79 @@ void main() {
     expect(updated.createdAt, createdAt);
     expect(updated.repeatType, RepeatType.weekly);
   });
+
+  group('nextScheduledDate', () {
+    NotificationItem withRepeat(
+      RepeatType type, {
+      RepeatUnit unit = RepeatUnit.weeks,
+      int value = 1,
+      DateTime? scheduledAt,
+    }) {
+      return NotificationItem(
+        id: 1,
+        title: '',
+        body: '',
+        scheduledAt: scheduledAt ?? DateTime(2026, 1, 1, 10, 0),
+        repeatType: type,
+        customRepeatUnit: unit,
+        customRepeatValue: value,
+        createdAt: DateTime(2026, 1, 1),
+      );
+    }
+
+    test('none: дата не меняется', () {
+      final it = withRepeat(RepeatType.none,
+          scheduledAt: DateTime(2026, 5, 10, 12, 0));
+      expect(it.nextScheduledDate(), DateTime(2026, 5, 10, 12, 0));
+    });
+
+    test('daily: +1 день, weekly: +7 дней', () {
+      final it = withRepeat(RepeatType.daily,
+          scheduledAt: DateTime(2026, 5, 10, 12, 0));
+      expect(it.nextScheduledDate(), DateTime(2026, 5, 11, 12, 0));
+
+      final weekly = withRepeat(RepeatType.weekly,
+          scheduledAt: DateTime(2026, 5, 10, 12, 0));
+      expect(weekly.nextScheduledDate(), DateTime(2026, 5, 17, 12, 0));
+    });
+
+    test('monthly: перенос на последний день короткого месяца', () {
+      // 31 января + 1 месяц -> 28 февраля (2026 не високосный).
+      final it = withRepeat(RepeatType.monthly,
+          scheduledAt: DateTime(2026, 1, 31, 9, 0));
+      expect(it.nextScheduledDate(), DateTime(2026, 2, 28, 9, 0));
+    });
+
+    test('monthly: обычный месяц переносится без изменений', () {
+      final it = withRepeat(RepeatType.monthly,
+          scheduledAt: DateTime(2026, 3, 15, 9, 0));
+      expect(it.nextScheduledDate(), DateTime(2026, 4, 15, 9, 0));
+    });
+
+    test('custom: дни, недели и месяцы', () {
+      final base = DateTime(2026, 1, 1, 8, 0);
+
+      final days = withRepeat(RepeatType.custom,
+          unit: RepeatUnit.days, value: 3, scheduledAt: base);
+      expect(days.nextScheduledDate(), DateTime(2026, 1, 4, 8, 0));
+
+      final weeks = withRepeat(RepeatType.custom,
+          unit: RepeatUnit.weeks, value: 2, scheduledAt: base);
+      expect(weeks.nextScheduledDate(), DateTime(2026, 1, 15, 8, 0));
+
+      final months = withRepeat(RepeatType.custom,
+          unit: RepeatUnit.months, value: 2, scheduledAt: base);
+      expect(months.nextScheduledDate(), DateTime(2026, 3, 1, 8, 0));
+    });
+
+    test('custom: значение ограничивается диапазоном 1..365', () {
+      final it = withRepeat(RepeatType.custom,
+          unit: RepeatUnit.days, value: 100000);
+      // 100000 дней -> clamp(365) дней.
+      expect(
+        it.nextScheduledDate().difference(it.scheduledAt),
+        const Duration(days: 365),
+      );
+    });
+  });
 }

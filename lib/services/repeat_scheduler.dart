@@ -57,6 +57,25 @@ class RepeatScheduler {
   }
 
   // ---------------------------------------------------------------------------
+  // Спам-окно: чистые проверки, удобные для тестирования.
+  // ---------------------------------------------------------------------------
+
+  /// Истекло ли спам-окно: прошло ли с его начала
+  /// не меньше AppConstants.spamDurationMinutes минут.
+  static bool isSpamWindowExpired(DateTime startedAt, DateTime now) {
+    return now.difference(startedAt).inMinutes >=
+        AppConstants.spamDurationMinutes;
+  }
+
+  /// Попадает ли следующий показ уведомления в спам-окно.
+  static bool isNextFireInsideWindow(DateTime startedAt, DateTime nextTime) {
+    final windowEnd = startedAt.add(
+      const Duration(minutes: AppConstants.spamDurationMinutes),
+    );
+    return nextTime.isBefore(windowEnd);
+  }
+
+  // ---------------------------------------------------------------------------
   // Спам: повторные напоминания до прочтения.
   // ---------------------------------------------------------------------------
 
@@ -483,9 +502,8 @@ class RepeatScheduler {
     final startedAtMs = state['startedAt'] as int?;
     if (startedAtMs != null) {
       final startedAt = DateTime.fromMillisecondsSinceEpoch(startedAtMs);
-      final elapsed = DateTime.now().difference(startedAt).inMinutes;
 
-      if (elapsed >= AppConstants.spamDurationMinutes) {
+      if (isSpamWindowExpired(startedAt, DateTime.now())) {
         await prefs.remove(_spamStateKey(id));
         await AndroidAlarmManager.cancel(_spamAlarmId(id));
         return;
@@ -555,14 +573,13 @@ class RepeatScheduler {
 
     // Если следующий интервал выходит за пределы спам-окна —
     // цепочку прекращаем: alarm больше не ставится.
-    if (startedAtMs != null) {
-      final windowEnd = DateTime.fromMillisecondsSinceEpoch(startedAtMs)
-          .add(const Duration(minutes: AppConstants.spamDurationMinutes));
-
-      if (!nextTime.isBefore(windowEnd)) {
-        await prefs.remove(_spamStateKey(id));
-        return;
-      }
+    if (startedAtMs != null &&
+        !isNextFireInsideWindow(
+          DateTime.fromMillisecondsSinceEpoch(startedAtMs),
+          nextTime,
+        )) {
+      await prefs.remove(_spamStateKey(id));
+      return;
     }
 
     await AndroidAlarmManager.oneShotAt(
