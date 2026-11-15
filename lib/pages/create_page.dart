@@ -157,31 +157,50 @@ class _CreatePageState extends State<CreatePage> {
     }
 
     try {
-      // Если редактируем — удаляем старое уведомление
       if (widget.initialItem != null) {
-        await _service.deleteNotification(widget.initialItem!.id);
+        // Редактирование: обновляем существующее уведомление на месте,
+        // сохраняя его id и статусы. Старая версия не удаляется заранее.
+        final updated = widget.initialItem!.copyWith(
+          title: _titleController.text.trim().isEmpty
+              ? AppConstants.defaultNotificationTitle
+              : _titleController.text.trim(),
+          body: _bodyController.text.trim(),
+          scheduledAt: scheduled,
+          repeatType: _repeatType,
+          customRepeatUnit: _customRepeatUnit,
+          customRepeatValue: _customRepeatValue,
+          repeatIntervalMinutes:
+              _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          soundName: soundName,
+          soundType: soundType,
+          vibrationEnabled: _vibrationEnabled,
+          vibrationPatternName: vibrationPatternName,
+          vibrationPattern: vibrationPattern,
+        );
+
+        await _service.updateNotification(updated);
+      } else {
+        await _service.createNotification(
+          title: _titleController.text.trim().isEmpty
+              ? AppConstants.defaultNotificationTitle
+              : _titleController.text.trim(),
+          body: _bodyController.text.trim(),
+          scheduledAt: scheduled,
+          repeatType: _repeatType,
+          customRepeatUnit: _customRepeatUnit,
+          customRepeatValue: _customRepeatValue,
+          repeatIntervalMinutes:
+              _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          soundName: soundName,
+          soundType: soundType,
+          vibrationEnabled: _vibrationEnabled,
+          vibrationPatternName: vibrationPatternName,
+          vibrationPattern: vibrationPattern,
+        );
       }
 
-      await _service.createNotification(
-        title: _titleController.text.trim().isEmpty
-            ? AppConstants.defaultNotificationTitle
-            : _titleController.text.trim(),
-        body: _bodyController.text.trim(),
-        scheduledAt: scheduled,
-        repeatType: _repeatType,
-        customRepeatUnit: _customRepeatUnit,
-        customRepeatValue: _customRepeatValue,
-        repeatIntervalMinutes:
-            _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
-        soundName: soundName,
-        soundType: soundType,
-        vibrationEnabled: _vibrationEnabled,
-        vibrationPatternName: vibrationPatternName,
-        vibrationPattern: vibrationPattern,
-      );
-
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.pop(context, true);
         _showSuccess(context.tr('create_success'));
       }
     } catch (e) {

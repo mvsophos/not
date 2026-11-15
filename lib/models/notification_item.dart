@@ -146,6 +146,8 @@ class NotificationItem {
   }
 
   NotificationItem copyWith({
+    String? title,
+    String? body,
     DateTime? scheduledAt,
     RepeatType? repeatType,
     RepeatUnit? customRepeatUnit,
@@ -165,8 +167,8 @@ class NotificationItem {
   }) {
     return NotificationItem(
       id: id,
-      title: title,
-      body: body,
+      title: title ?? this.title,
+      body: body ?? this.body,
       scheduledAt: scheduledAt ?? this.scheduledAt,
       repeatType: repeatType ?? this.repeatType,
       customRepeatUnit: customRepeatUnit ?? this.customRepeatUnit,

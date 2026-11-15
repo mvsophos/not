@@ -338,8 +338,18 @@ class _HomePageState extends State<HomePage> {
                                       isShown: isShown,
                                       isPast: isPast,
                                       themeColors: widget.themeColors,
-                                      onEdit: () {
-                                        // Кнопка редактирования теперь в диалоговом окне
+                                      onEdit: () async {
+                                        // Выход без сохранения оставляет
+                                        // старую версию нетронутой.
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => CreatePage(
+                                              initialItem: item,
+                                            ),
+                                          ),
+                                        );
+                                        _loadNotifications();
                                       },
                                       onArchive: () async {
                                         await _service.archiveOneTime(item.id);
@@ -442,14 +452,7 @@ class _NotificationCard extends StatelessWidget {
                     icon: const Icon(Icons.edit, size: 20),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CreatePage(
-                            initialItem: item,
-                          ),
-                        ),
-                      ).then((_) => onDelete());
+                      onEdit();
                     },
                     tooltip: context.tr('create_edit_title'),
                   ),

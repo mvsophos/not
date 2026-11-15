@@ -167,6 +167,58 @@ class NotificationService {
   }
 
   // ---------------------------------------------------------------------------
+  // Редактирование существующего уведомления.
+  //
+  // Уведомление обновляется на месте: id и статусы (isRead, isArchived,
+  // createdAt, lastShownAt) сохраняются, расписания перезапускаются заново.
+  // Старая версия остаётся нетронутой, пока этот метод не вызван.
+  // ---------------------------------------------------------------------------
+
+  Future<NotificationItem> updateNotification(
+    NotificationItem updated,
+  ) async {
+    _ensureInitialized();
+
+    final existing = _storage.getById(updated.id);
+    if (existing == null) {
+      // Уведомление уже удалено — создаём заново, чтобы не потерять данные.
+      return createNotification(
+        title: updated.title,
+        body: updated.body,
+        scheduledAt: updated.scheduledAt,
+        repeatType: updated.repeatType,
+        customRepeatUnit: updated.customRepeatUnit,
+        customRepeatValue: updated.customRepeatValue,
+        repeatIntervalMinutes: updated.repeatIntervalMinutes,
+        soundName: updated.soundName,
+        soundType: updated.soundType,
+        vibrationEnabled: updated.vibrationEnabled,
+        vibrationPatternName: updated.vibrationPatternName,
+        vibrationPattern: updated.vibrationPattern,
+      );
+    }
+
+    final now = DateTime.now();
+
+    final item = updated.copyWith(
+      isRead: existing.isRead,
+      isArchived: existing.isArchived,
+      archivedAt: existing.archivedAt,
+      // Если время перенесли в будущее — снимаем пометку "показано".
+      isShown:
+          updated.scheduledAt.isAfter(now) ? false : existing.isShown,
+      lastShownAt: existing.lastShownAt,
+    );
+
+    await _storage.save(item);
+    await _cancelItemSchedules(item.id);
+    await _scheduleNotification(item);
+    await _syncRepeatScheduler(item);
+
+    return item;
+  }
+
+  // ---------------------------------------------------------------------------
   // Планирование первоначального или регулярного уведомления.
   // Этот метод не создаёт цепочку повторных напоминаний.
   // ---------------------------------------------------------------------------
