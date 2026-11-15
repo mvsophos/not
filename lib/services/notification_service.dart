@@ -72,7 +72,7 @@ class NotificationService {
 
     await _plugin.initialize(initializationSettings);
 
-    await RepeatScheduler.initialize();
+    await RepeatScheduler.initialize(hivePath: _storage.boxPath);
 
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -229,28 +229,22 @@ class NotificationService {
   Future<void> _scheduleNotification(NotificationItem item) async {
     if (kIsWeb || item.isArchived || item.isRead) return;
 
+    // Повторяющиеся с автоперепланированием срабатывают через
+    // фоновый AlarmManager: тогда перепланирование работает и когда
+    // приложение закрыто.
+    final firedInBackground = await RepeatScheduler.scheduleFire(
+      item,
+      exact: _settings.useExactAlarm,
+    );
+
+    if (firedInBackground) return;
+
     final scheduledTime = tz.TZDateTime.from(
       item.scheduledAt,
       tz.local,
     );
 
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'reminder_channel',
-        'Напоминания',
-        channelDescription: 'Канал для пользовательских напоминаний',
-        importance: Importance.max,
-        priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
-        sound: _getAndroidSound(item),
-        vibrationPattern: _getVibrationPattern(item),
-      ),
-      iOS: DarwinNotificationDetails(
-        presentAlert: true,
-        presentSound: true,
-        sound: item.soundType == 'custom' ? item.soundName : null,
-      ),
-    );
+    final details = _buildNotificationDetails(item);
 
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -275,6 +269,26 @@ class NotificationService {
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
       payload: item.id.toString(),
+    );
+  }
+
+  NotificationDetails _buildNotificationDetails(NotificationItem item) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        'reminder_channel',
+        'Напоминания',
+        channelDescription: 'Канал для пользовательских напоминаний',
+        importance: Importance.max,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        sound: _getAndroidSound(item),
+        vibrationPattern: _getVibrationPattern(item),
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+        sound: item.soundType == 'custom' ? item.soundName : null,
+      ),
     );
   }
 
@@ -342,6 +356,9 @@ class NotificationService {
   Future<void> checkUnreadNotifications() async {
     if (!_isInitialized || kIsWeb) return;
 
+    // Фоновый isolate мог сдвинуть даты — перечитываем бокс.
+    await _storage.refreshIfDirty();
+
     final now = DateTime.now();
     final allItems = _storage.getAll();
 
@@ -361,14 +378,14 @@ class NotificationService {
         continue;
       }
 
-      var nextTime = _getNextScheduledDate(item);
+      var nextTime = item.nextScheduledDate();
 
       // Если приложение долго не запускалось, пропускаем прошедшие
       // даты до ближайшей будущей, не создавая бесконечный цикл.
       var attempts = 0;
       while (!nextTime.isAfter(now) && attempts < 1000) {
         final temporary = item.copyWith(scheduledAt: nextTime);
-        final advanced = _getNextScheduledDate(temporary);
+        final advanced = temporary.nextScheduledDate();
 
         if (!advanced.isAfter(nextTime)) break;
 
@@ -377,6 +394,17 @@ class NotificationService {
       }
 
       if (!nextTime.isAfter(now)) continue;
+
+      // Показываем сработавшее уведомление и только потом
+      // перепланируем на следующий повтор.
+      await _plugin.cancel(item.id);
+      await _plugin.show(
+        item.id,
+        item.title,
+        item.body,
+        _buildNotificationDetails(item),
+        payload: item.id.toString(),
+      );
 
       final updated = item.copyWith(
         scheduledAt: nextTime,
@@ -387,63 +415,6 @@ class NotificationService {
       await _plugin.cancel(item.id);
       await _scheduleNotification(updated);
     }
-  }
-
-  DateTime _getNextScheduledDate(NotificationItem item) {
-    final scheduledAt = item.scheduledAt;
-
-    switch (item.repeatType) {
-      case RepeatType.none:
-        return scheduledAt;
-
-      case RepeatType.daily:
-        return scheduledAt.add(const Duration(days: 1));
-
-      case RepeatType.weekly:
-        return scheduledAt.add(const Duration(days: 7));
-
-      case RepeatType.monthly:
-        return _addMonthsClamped(scheduledAt, 1);
-
-      case RepeatType.custom:
-        final value = item.customRepeatValue.clamp(1, 365).toInt();
-
-        switch (item.customRepeatUnit) {
-          case RepeatUnit.days:
-            return scheduledAt.add(Duration(days: value));
-
-          case RepeatUnit.weeks:
-            return scheduledAt.add(Duration(days: value * 7));
-
-          case RepeatUnit.months:
-            return _addMonthsClamped(scheduledAt, value);
-        }
-    }
-  }
-
-  DateTime _addMonthsClamped(DateTime date, int months) {
-    final targetMonth = date.month - 1 + months;
-    final targetYear = date.year + targetMonth ~/ 12;
-    final normalizedMonth = targetMonth % 12 + 1;
-
-    final lastDayOfMonth = DateTime(
-      targetYear,
-      normalizedMonth + 1,
-      0,
-    ).day;
-
-    final day = date.day > lastDayOfMonth ? lastDayOfMonth : date.day;
-
-    return DateTime(
-      targetYear,
-      normalizedMonth,
-      day,
-      date.hour,
-      date.minute,
-      date.second,
-      date.millisecond,
-      date.microsecond,
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -557,7 +528,7 @@ class NotificationService {
     final now = DateTime.now();
 
     final nextTime = item.hasRepeat
-        ? _getNextScheduledDate(item)
+        ? item.nextScheduledDate()
         : now.add(const Duration(minutes: 1));
 
     final updated = item.copyWith(

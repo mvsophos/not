@@ -80,6 +80,65 @@ class NotificationItem {
   /// Быстрая проверка: включён ли спам
   bool get hasSpam => repeatIntervalMinutes > 0;
 
+  /// Следующая дата по расписанию повтора (от текущей scheduledAt).
+  ///
+  /// Используется и в основном isolate, и в фоновом колбэке
+  /// AlarmManager, поэтому живёт в модели.
+  DateTime nextScheduledDate() {
+    switch (repeatType) {
+      case RepeatType.none:
+        return scheduledAt;
+
+      case RepeatType.daily:
+        return scheduledAt.add(const Duration(days: 1));
+
+      case RepeatType.weekly:
+        return scheduledAt.add(const Duration(days: 7));
+
+      case RepeatType.monthly:
+        return _addMonthsClamped(scheduledAt, 1);
+
+      case RepeatType.custom:
+        final value = customRepeatValue.clamp(1, 365).toInt();
+
+        switch (customRepeatUnit) {
+          case RepeatUnit.days:
+            return scheduledAt.add(Duration(days: value));
+
+          case RepeatUnit.weeks:
+            return scheduledAt.add(Duration(days: value * 7));
+
+          case RepeatUnit.months:
+            return _addMonthsClamped(scheduledAt, value);
+        }
+    }
+  }
+
+  DateTime _addMonthsClamped(DateTime date, int months) {
+    final targetMonth = date.month - 1 + months;
+    final targetYear = date.year + targetMonth ~/ 12;
+    final normalizedMonth = targetMonth % 12 + 1;
+
+    final lastDayOfMonth = DateTime(
+      targetYear,
+      normalizedMonth + 1,
+      0,
+    ).day;
+
+    final day = date.day > lastDayOfMonth ? lastDayOfMonth : date.day;
+
+    return DateTime(
+      targetYear,
+      normalizedMonth,
+      day,
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
