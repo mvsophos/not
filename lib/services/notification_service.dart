@@ -320,7 +320,6 @@ class NotificationService {
     NotificationItem item, {
     bool resetSpamWindow = false,
   }) async {
-    debugPrint('FUCKOFF');
     if (kIsWeb) return;
 
     if (item.isArchived || item.isRead || !item.hasSpam) {

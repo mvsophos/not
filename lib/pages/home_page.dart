@@ -181,17 +181,18 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     if (!_isInitialized) {
       return Scaffold(
-        backgroundColor: Colors.blue,
+        backgroundColor: widget.themeColors.primary,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.notifications, size: 80, color: Colors.white),
+              Icon(Icons.notifications,
+                  size: 80, color: widget.themeColors.onPrimary),
               const SizedBox(height: 24),
               Text(
                 context.tr('app_name'),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: widget.themeColors.onPrimary,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                 ),
@@ -203,7 +204,8 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 8),
               Text(
                 context.tr('splash_loading'),
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                    color: widget.themeColors.onPrimary.withOpacity(0.7)),
               ),
             ],
           ),
@@ -279,8 +281,8 @@ class _HomePageState extends State<HomePage> {
                               ? widget.themeColors.shownDark
                               : widget.themeColors.shownLight,
                           child: ListTile(
-                            leading: const Icon(Icons.check_circle,
-                                color: Colors.orange),
+                            leading: Icon(Icons.check_circle,
+                                color: widget.themeColors.accent),
                             title: Text(
                               context.tr('home_archive_all'),
                               style:
@@ -319,7 +321,7 @@ class _HomePageState extends State<HomePage> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.grey[600],
+                                      color: widget.themeColors.disabled,
                                     ),
                                   ),
                                 ),
@@ -484,8 +486,9 @@ class _NotificationCard extends StatelessWidget {
                     item.hasRepeat
                         ? Icons.autorenew
                         : Icons.check_box_outline_blank,
-                    color:
-                        item.hasRepeat ? Colors.blue[700] : Colors.orange[700],
+                    color: item.hasRepeat
+                        ? themeColors.primary
+                        : themeColors.accent,
                     size: 22,
                   ),
                 ),
@@ -500,9 +503,9 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: isShown
-                        ? Colors.orange[700]
-                        : (isPast ? Colors.orange[700] : Colors.blue[700]),
+                    color: isShown || isPast
+                        ? themeColors.error
+                        : themeColors.primary,
                   ),
                 ),
               ),
@@ -531,7 +534,7 @@ class _NotificationCard extends StatelessWidget {
                         item.body,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey[700],
+                          color: themeColors.onScaffold.withOpacity(0.7),
                           height: 1.3,
                         ),
                         maxLines: 2,
@@ -542,7 +545,7 @@ class _NotificationCard extends StatelessWidget {
                         context.tr('home_no_body'),
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey[500],
+                          color: themeColors.disabled,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -552,13 +555,13 @@ class _NotificationCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.schedule,
-                              size: 12, color: Colors.blue[700]),
+                              size: 12, color: themeColors.primary),
                           const SizedBox(width: 4),
                           Text(
                             context.tr('home_repeat_regular'),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.blue[700],
+                              color: themeColors.primary,
                             ),
                           ),
                         ],
@@ -570,7 +573,7 @@ class _NotificationCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.campaign,
-                              size: 12, color: Colors.red[700]),
+                              size: 12, color: themeColors.error),
                           const SizedBox(width: 4),
                           Text(
                             context.tr('home_spam', namedArgs: {
@@ -578,7 +581,7 @@ class _NotificationCard extends StatelessWidget {
                             }),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.red[700],
+                              color: themeColors.error,
                             ),
                           ),
                         ],
@@ -597,14 +600,16 @@ class _NotificationCard extends StatelessWidget {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete, size: 20, color: Colors.red),
+                        Icon(Icons.delete,
+                            size: 20, color: themeColors.error),
                         const SizedBox(width: 8),
                         Text(context.tr('home_delete')),
                       ],
                     ),
                   ),
                 ],
-                icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
+                icon: Icon(Icons.more_vert,
+                    size: 20, color: themeColors.disabled),
               ),
             ],
           ),

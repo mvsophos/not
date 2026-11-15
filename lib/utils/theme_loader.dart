@@ -84,13 +84,24 @@ class ThemeColors {
         foregroundColor: fabText,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.all(switchColor),
+        // Thumb контрастный к track: при включении track окрашивается
+        // в switchColor, а точка — в onPrimary; иначе цвета сливались
+        // в один сплошной овал.
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return onPrimary;
+          }
+          return checkboxOff;
+        }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return switchColor;
           }
           return switchColor.withOpacity(0.3);
         }),
+        trackOutlineColor: WidgetStateProperty.all(
+          switchColor.withOpacity(0.5),
+        ),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: slider,

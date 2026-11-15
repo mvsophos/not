@@ -71,7 +71,6 @@ class RepeatScheduler {
     required bool exact,
     bool resetWindow = false,
   }) async {
-    debugPrint('SCHEDULE NEXT: id=${item.id}, spam=${item.repeatIntervalMinutes}, scheduled=${item.scheduledAt}');
     if (kIsWeb || !item.hasSpam) return;
 
     final prefs = await SharedPreferences.getInstance();
@@ -135,7 +134,11 @@ class RepeatScheduler {
       wakeup: true,
       rescheduleOnReboot: true,
     );
-    print('SPAM_DEBUG: alarm sched=$scheduled, id=${item.id}, nexttime=$nextTime, exact=$exact');
+    if (!scheduled) {
+      // Alarm не удалось поставить — цепочка остановится сама,
+      // основной isolate перепланирует при следующем запуске.
+      await prefs.remove(_spamStateKey(item.id));
+    }
   }
 
   /// Полностью останавливает повторение конкретного уведомления:
@@ -440,7 +443,6 @@ class RepeatScheduler {
   static Future<void> _repeatAlarmCallback(int alarmId) async {
     // Alarm зарегистрирован со смещением — восстанавливаем id уведомления.
     final id = alarmId - _spamAlarmIdOffset;
-    debugPrint('Repeat Alarm fired: id=$id');
     DartPluginRegistrant.ensureInitialized();
 
     final prefs = await SharedPreferences.getInstance();
@@ -532,7 +534,6 @@ class RepeatScheduler {
     // в "обновление" существующего notification.
     await plugin.cancel(id);
 
-    debugPrint('repear callback fired id=${id}');
     // Показываем новое уведомление с тем же логическим ID.
     await plugin.show(
       id,
