@@ -3,9 +3,9 @@ import 'package:secretary_bird/utils/theme_loader.dart';
 
 /// Конфигурация цветовой темы приложения
 enum AppThemeColor {
-  blue,    // Синяя (default)
-  dark,    // Тёмно-серая
-  orange,  // Оранжевая
+  blue, // Синяя (default)
+  dark, // Тёмно-серая
+  orange, // Оранжевая
 }
 
 /// Центральный источник цветовых тем

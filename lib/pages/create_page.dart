@@ -29,6 +29,9 @@ class _CreatePageState extends State<CreatePage> {
   bool _spamEnabled = false;
   double _spamInterval = 5.0;
 
+  // Перепланировать сразу при срабатывании (для повторяющихся)
+  bool _autoReplanOnShow = false;
+
   // Звук
   String _selectedSound = 'default';
   // ignore: unused_field
@@ -67,6 +70,7 @@ class _CreatePageState extends State<CreatePage> {
       _customRepeatValue = item.customRepeatValue;
       _spamEnabled = item.hasSpam;
       _spamInterval = item.repeatIntervalMinutes.toDouble();
+      _autoReplanOnShow = item.autoReplanOnShow;
       _selectedSound = item.soundName;
       _soundType = item.soundType;
       _vibrationEnabled = item.vibrationEnabled;
@@ -157,37 +161,57 @@ class _CreatePageState extends State<CreatePage> {
     }
 
     try {
-      // Если редактируем — удаляем старое уведомление
       if (widget.initialItem != null) {
-        await _service.deleteNotification(widget.initialItem!.id);
+        // Редактирование: обновляем существующее уведомление на месте,
+        // сохраняя его id и статусы. Старая версия не удаляется заранее.
+        final updated = widget.initialItem!.copyWith(
+          title: _titleController.text.trim().isEmpty
+              ? AppConstants.defaultNotificationTitle
+              : _titleController.text.trim(),
+          body: _bodyController.text.trim(),
+          scheduledAt: scheduled,
+          repeatType: _repeatType,
+          customRepeatUnit: _customRepeatUnit,
+          customRepeatValue: _customRepeatValue,
+          repeatIntervalMinutes:
+              _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          autoReplanOnShow: _repeatType != RepeatType.none && _autoReplanOnShow,
+          soundName: soundName,
+          soundType: soundType,
+          vibrationEnabled: _vibrationEnabled,
+          vibrationPatternName: vibrationPatternName,
+          vibrationPattern: vibrationPattern,
+        );
+
+        await _service.updateNotification(updated);
+      } else {
+        await _service.createNotification(
+          title: _titleController.text.trim().isEmpty
+              ? AppConstants.defaultNotificationTitle
+              : _titleController.text.trim(),
+          body: _bodyController.text.trim(),
+          scheduledAt: scheduled,
+          repeatType: _repeatType,
+          customRepeatUnit: _customRepeatUnit,
+          customRepeatValue: _customRepeatValue,
+          repeatIntervalMinutes:
+              _spamEnabled ? _spamInterval.toInt().clamp(1, 1440) : 0,
+          autoReplanOnShow: _repeatType != RepeatType.none && _autoReplanOnShow,
+          soundName: soundName,
+          soundType: soundType,
+          vibrationEnabled: _vibrationEnabled,
+          vibrationPatternName: vibrationPatternName,
+          vibrationPattern: vibrationPattern,
+        );
       }
 
-      await _service.createNotification(
-        title: _titleController.text.trim().isEmpty
-            ? AppConstants.defaultNotificationTitle
-            : _titleController.text.trim(),
-        body: _bodyController.text.trim(),
-        scheduledAt: scheduled,
-        repeatType: _repeatType,
-        customRepeatUnit: _customRepeatUnit,
-        customRepeatValue: _customRepeatValue,
-        repeatIntervalMinutes: _spamEnabled
-            ? _spamInterval.toInt().clamp(1, 1440)
-            : 0,
-        soundName: soundName,
-        soundType: soundType,
-        vibrationEnabled: _vibrationEnabled,
-        vibrationPatternName: vibrationPatternName,
-        vibrationPattern: vibrationPattern,
-      );
-
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.pop(context, true);
         _showSuccess(context.tr('create_success'));
       }
     } catch (e) {
-      _showError(context.tr('create_error_generic',
-          namedArgs: {'e': e.toString()}));
+      _showError(
+          context.tr('create_error_generic', namedArgs: {'e': e.toString()}));
     }
   }
 
@@ -213,10 +237,9 @@ class _CreatePageState extends State<CreatePage> {
             Navigator.pop(context);
           },
         ),
-        title: Text(
-            widget.initialItem != null
-                ? context.tr('create_edit_title')
-                : context.tr('create_title')),
+        title: Text(widget.initialItem != null
+            ? context.tr('create_edit_title')
+            : context.tr('create_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.check, color: Colors.blue),
@@ -338,7 +361,8 @@ class _CreatePageState extends State<CreatePage> {
                           value: _repeatType != RepeatType.none,
                           onChanged: (val) {
                             setState(() {
-                              _repeatType = val ? RepeatType.weekly : RepeatType.none;
+                              _repeatType =
+                                  val ? RepeatType.weekly : RepeatType.none;
                             });
                           },
                         ),
@@ -357,7 +381,8 @@ class _CreatePageState extends State<CreatePage> {
                             .map((type) {
                           return DropdownMenuItem(
                             value: type,
-                            child: Text(context.tr('create_repeat_${type.name}')),
+                            child:
+                                Text(context.tr('create_repeat_${type.name}')),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -392,7 +417,8 @@ class _CreatePageState extends State<CreatePage> {
                                 items: RepeatUnit.values.map((unit) {
                                   return DropdownMenuItem(
                                     value: unit,
-                                    child: Text(context.tr('create_unit_${unit.name}')),
+                                    child: Text(
+                                        context.tr('create_unit_${unit.name}')),
                                   );
                                 }).toList(),
                                 onChanged: (val) {
@@ -403,6 +429,22 @@ class _CreatePageState extends State<CreatePage> {
                           ],
                         ),
                       ],
+                    const SizedBox(height: 8),
+                    // Автоперепланирование при срабатывании
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _autoReplanOnShow,
+                      onChanged: (val) {
+                        setState(() => _autoReplanOnShow = val ?? false);
+                      },
+                      title: Text(context.tr('create_autoreplan_title')),
+                      subtitle: Text(
+                        context.tr('create_autoreplan_desc'),
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.grey),
+                      ),
+                    ),
                     ],
                     const Divider(),
                     // Спам

@@ -1,14 +1,21 @@
 import 'dart:convert';
 
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/utils/app_constants.dart';
 
 class NotificationStorage {
   static const String _boxName = 'notifications';
 
+  /// Ключ SharedPreferences, в который фоновый isolate пишет штамп
+  /// после изменения бокса. Основной isolate по нему понимает,
+  /// что нужно перечитать данные с диска.
+  static const String dirtyFlagKey = 'storage_dirty';
+
   Box<String>? _box;
   bool _isInitialized = false;
+  String? _lastDirtyStamp;
 
   Future<void> init() async {
     _box = await Hive.openBox<String>(_boxName);
@@ -17,7 +24,25 @@ class NotificationStorage {
 
   Box<String>? get box => _box;
 
+  /// Путь к файлу бокса — фоновый isolate открывает бокс
+  /// по тому же пути (Hive.init требует директорию).
+  String? get boxPath => _box?.path;
+
   bool get isInitialized => _isInitialized;
+
+  /// Перечитывает бокс с диска, если фоновый isolate его менял.
+  Future<void> refreshIfDirty() async {
+    if (!_isInitialized || _box == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final stamp = prefs.getString(dirtyFlagKey);
+
+    if (stamp == null || stamp == _lastDirtyStamp) return;
+
+    _lastDirtyStamp = stamp;
+    await _box!.close();
+    _box = await Hive.openBox<String>(_boxName);
+  }
 
   Future<void> save(NotificationItem item) async {
     if (!_isInitialized || _box == null) return;
@@ -27,9 +52,12 @@ class NotificationStorage {
 
   Future<void> saveAll(List<NotificationItem> items) async {
     if (!_isInitialized || _box == null) return;
-    for (final item in items) {
-      await _box!.put(item.id.toString(), jsonEncode(item.toMap()));
-    }
+
+    final entries = <String, String>{
+      for (final item in items) item.id.toString(): jsonEncode(item.toMap()),
+    };
+
+    await _box!.putAll(entries);
   }
 
   NotificationItem? getById(int id) {
@@ -70,9 +98,7 @@ class NotificationStorage {
   List<NotificationItem> getScheduled() {
     final now = DateTime.now();
     return getAll().where((item) {
-      return item.scheduledAt.isAfter(now) &&
-          !item.isRead &&
-          !item.isArchived;
+      return item.scheduledAt.isAfter(now) && !item.isRead && !item.isArchived;
     }).toList();
   }
 
@@ -90,18 +116,14 @@ class NotificationStorage {
   /// Regular (повторяющиеся): не в архиве, не прочитано, с регулярным повтором
   List<NotificationItem> getRegular() {
     return getAll().where((item) {
-      return !item.isArchived &&
-          !item.isRead &&
-          item.hasRepeat;
+      return !item.isArchived && !item.isRead && item.hasRepeat;
     }).toList();
   }
 
   /// One-time (одноразовые): не в архиве, не прочитано, без регулярного повтора
   List<NotificationItem> getOneTime() {
     return getAll().where((item) {
-      return !item.isArchived &&
-          !item.isRead &&
-          !item.hasRepeat;
+      return !item.isArchived && !item.isRead && !item.hasRepeat;
     }).toList();
   }
 
@@ -130,11 +152,17 @@ class NotificationStorage {
 
   Future<void> archive(int id) async {
     if (!_isInitialized || _box == null) return;
+
     final item = getById(id);
-    if (item != null) {
-      final updated = item.copyWith(isArchived: true);
-      await save(updated);
-    }
+    if (item == null) return;
+
+    final updated = item.copyWith(
+      isRead: true,
+      isArchived: true,
+      archivedAt: DateTime.now(),
+    );
+
+    await save(updated);
   }
 
   Future<void> markAsRead(int id) async {

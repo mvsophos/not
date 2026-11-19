@@ -1,10 +1,10 @@
 /// Тип регулярного повтора
 enum RepeatType {
-  none,     // одноразовое
-  daily,    // ежедневно
-  weekly,   // еженедельно
-  monthly,  // ежемесячно
-  custom,   // своё значение
+  none, // одноразовое
+  daily, // ежедневно
+  weekly, // еженедельно
+  monthly, // ежемесячно
+  custom, // своё значение
 }
 
 /// Единицы для custom-повтора
@@ -34,6 +34,10 @@ class NotificationItem {
   // Интервал повтора (спам) — каждые N минут, если не прочитано
   final int repeatIntervalMinutes;
 
+  // Перепланировать сразу при срабатывании (для повторяющихся).
+  // false — ждать ручного перезапуска кнопкой с двойной стрелкой.
+  final bool autoReplanOnShow;
+
   // Статус
   final bool isShown;
   final bool isRead;
@@ -61,6 +65,7 @@ class NotificationItem {
     this.customRepeatUnit = RepeatUnit.weeks,
     this.customRepeatValue = 1,
     this.repeatIntervalMinutes = 0,
+    this.autoReplanOnShow = false,
     this.isShown = false,
     this.isRead = false,
     this.isArchived = false,
@@ -80,6 +85,65 @@ class NotificationItem {
   /// Быстрая проверка: включён ли спам
   bool get hasSpam => repeatIntervalMinutes > 0;
 
+  /// Следующая дата по расписанию повтора (от текущей scheduledAt).
+  ///
+  /// Используется и в основном isolate, и в фоновом колбэке
+  /// AlarmManager, поэтому живёт в модели.
+  DateTime nextScheduledDate() {
+    switch (repeatType) {
+      case RepeatType.none:
+        return scheduledAt;
+
+      case RepeatType.daily:
+        return scheduledAt.add(const Duration(days: 1));
+
+      case RepeatType.weekly:
+        return scheduledAt.add(const Duration(days: 7));
+
+      case RepeatType.monthly:
+        return _addMonthsClamped(scheduledAt, 1);
+
+      case RepeatType.custom:
+        final value = customRepeatValue.clamp(1, 365).toInt();
+
+        switch (customRepeatUnit) {
+          case RepeatUnit.days:
+            return scheduledAt.add(Duration(days: value));
+
+          case RepeatUnit.weeks:
+            return scheduledAt.add(Duration(days: value * 7));
+
+          case RepeatUnit.months:
+            return _addMonthsClamped(scheduledAt, value);
+        }
+    }
+  }
+
+  DateTime _addMonthsClamped(DateTime date, int months) {
+    final targetMonth = date.month - 1 + months;
+    final targetYear = date.year + targetMonth ~/ 12;
+    final normalizedMonth = targetMonth % 12 + 1;
+
+    final lastDayOfMonth = DateTime(
+      targetYear,
+      normalizedMonth + 1,
+      0,
+    ).day;
+
+    final day = date.day > lastDayOfMonth ? lastDayOfMonth : date.day;
+
+    return DateTime(
+      targetYear,
+      normalizedMonth,
+      day,
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -91,6 +155,7 @@ class NotificationItem {
       'customRepeatUnit': customRepeatUnit.name,
       'customRepeatValue': customRepeatValue,
       'repeatIntervalMinutes': repeatIntervalMinutes,
+      'autoReplanOnShow': autoReplanOnShow,
       'isShown': isShown,
       'isRead': isRead,
       'isArchived': isArchived,
@@ -134,6 +199,7 @@ class NotificationItem {
       customRepeatUnit: repeatUnit,
       customRepeatValue: map['customRepeatValue'] as int? ?? 1,
       repeatIntervalMinutes: map['repeatIntervalMinutes'] as int? ?? 0,
+      autoReplanOnShow: map['autoReplanOnShow'] as bool? ?? false,
       isShown: map['isShown'] as bool? ?? false,
       isRead: map['isRead'] as bool,
       isArchived: map['isArchived'] as bool,
@@ -153,16 +219,20 @@ class NotificationItem {
   }
 
   NotificationItem copyWith({
+    String? title,
+    String? body,
     DateTime? scheduledAt,
     int? parentNotificationId,
     RepeatType? repeatType,
     RepeatUnit? customRepeatUnit,
     int? customRepeatValue,
     int? repeatIntervalMinutes,
+    bool? autoReplanOnShow,
     bool? isShown,
     bool? isRead,
     bool? isArchived,
     DateTime? archivedAt,
+    bool clearArchivedAt = false,
     DateTime? lastShownAt,
     String? soundName,
     String? soundType,
@@ -173,17 +243,19 @@ class NotificationItem {
     return NotificationItem(
       id: id,
       parentNotificationId: parentNotificationId ?? this.parentNotificationId,
-      title: title,
-      body: body,
+      title: title ?? this.title,
+      body: body ?? this.body,
       scheduledAt: scheduledAt ?? this.scheduledAt,
       repeatType: repeatType ?? this.repeatType,
       customRepeatUnit: customRepeatUnit ?? this.customRepeatUnit,
       customRepeatValue: customRepeatValue ?? this.customRepeatValue,
-      repeatIntervalMinutes: repeatIntervalMinutes ?? this.repeatIntervalMinutes,
+      repeatIntervalMinutes:
+          repeatIntervalMinutes ?? this.repeatIntervalMinutes,
+      autoReplanOnShow: autoReplanOnShow ?? this.autoReplanOnShow,
       isShown: isShown ?? this.isShown,
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,
-      archivedAt: archivedAt ?? this.archivedAt,
+      archivedAt: clearArchivedAt ? null : archivedAt ?? this.archivedAt,
       createdAt: createdAt,
       lastShownAt: lastShownAt ?? this.lastShownAt,
       soundName: soundName ?? this.soundName,

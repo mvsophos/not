@@ -181,17 +181,18 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     if (!_isInitialized) {
       return Scaffold(
-        backgroundColor: Colors.blue,
+        backgroundColor: widget.themeColors.primary,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.notifications, size: 80, color: Colors.white),
+              Icon(Icons.notifications,
+                  size: 80, color: widget.themeColors.onPrimary),
               const SizedBox(height: 24),
               Text(
                 context.tr('app_name'),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: widget.themeColors.onPrimary,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                 ),
@@ -203,7 +204,8 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 8),
               Text(
                 context.tr('splash_loading'),
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                    color: widget.themeColors.onPrimary.withOpacity(0.7)),
               ),
             ],
           ),
@@ -213,37 +215,15 @@ class _HomePageState extends State<HomePage> {
 
     final allItems = [..._scheduled, ..._shown];
 
-    // Группируем спам-копии по родительскому уведомлению
-    final spamGroups = <int, List<NotificationItem>>{};
-    final nonSpamItems = <NotificationItem>[];
-    for (final item in allItems) {
-      if (item.parentNotificationId > 0) {
-        spamGroups.putIfAbsent(item.parentNotificationId, () => []).add(item);
-      } else {
-        nonSpamItems.add(item);
-      }
-    }
-
     final grouped = <String, List<_GroupedItem>>{};
-    for (final item in nonSpamItems) {
+    for (final item in allItems) {
       final dateKey = _formatDate(item.scheduledAt);
       final isShown = _shown.contains(item);
       grouped.putIfAbsent(dateKey, () => []).add(_GroupedItem(item, isShown));
     }
 
-    // Добавляем группы спама как отдельные элементы
-    for (final group in spamGroups.values) {
-      if (group.isEmpty) continue;
-      // Используем время первой копии как дату группировки
-      final firstCopy = group.first;
-      final dateKey = _formatDate(firstCopy.scheduledAt);
-      final isShown = group.any((item) => _shown.contains(item));
-      grouped.putIfAbsent(dateKey, () => []).add(_GroupedItem(firstCopy, isShown, spamCopies: group));
-    }
-
     return Scaffold(
-      floatingActionButtonLocation:
-          FloatingActionButtonLocation.endDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endDocked,
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -301,18 +281,16 @@ class _HomePageState extends State<HomePage> {
                               ? widget.themeColors.shownDark
                               : widget.themeColors.shownLight,
                           child: ListTile(
-                            leading: const Icon(Icons.check_circle,
-                                color: Colors.orange),
+                            leading: Icon(Icons.check_circle,
+                                color: widget.themeColors.accent),
                             title: Text(
                               context.tr('home_archive_all'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
                               context.tr('home_archive_all_count',
-                                  namedArgs: {
-                                    'n': _shown.length.toString()
-                                  }),
+                                  namedArgs: {'n': _shown.length.toString()}),
                               style: const TextStyle(fontSize: 12),
                             ),
                             onTap: () async {
@@ -323,37 +301,35 @@ class _HomePageState extends State<HomePage> {
                         ),
                       Expanded(
                         child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                              8, 8, 8, 80),
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 80),
                           itemCount: grouped.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 4),
                           itemBuilder: (context, groupIndex) {
-                            final dateKey =
-                                grouped.keys.toList()[groupIndex];
+                            final dateKey = grouped.keys.toList()[groupIndex];
                             final items = grouped[dateKey]!;
 
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 16, 16, 4),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 16, 16, 4),
                                   child: Text(
                                     _formatDateLabel(
                                         items.first.item.scheduledAt),
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.grey[600],
+                                      color: widget.themeColors.disabled,
                                     ),
                                   ),
                                 ),
                                 ...items.map((groupedItem) {
                                   final item = groupedItem.item;
                                   final isShown = groupedItem.isShown;
-                                  final isPast = item.scheduledAt
-                                      .isBefore(DateTime.now());
+                                  final isPast =
+                                      item.scheduledAt.isBefore(DateTime.now());
                                   return Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
@@ -364,16 +340,26 @@ class _HomePageState extends State<HomePage> {
                                       isShown: isShown,
                                       isPast: isPast,
                                       themeColors: widget.themeColors,
-                                      spamCopies: groupedItem.spamCopies,
-                                      onEdit: () {
-                                        // Кнопка редактирования теперь в диалоговом окне
+                                      onEdit: () async {
+                                        // Выход без сохранения оставляет
+                                        // старую версию нетронутой.
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => CreatePage(
+                                              initialItem: item,
+                                            ),
+                                          ),
+                                        );
+                                        _loadNotifications();
                                       },
                                       onArchive: () async {
                                         await _service.archiveOneTime(item.id);
                                         _loadNotifications();
                                       },
                                       onReload: () async {
-                                        await _service.reloadNotification(item.id);
+                                        await _service
+                                            .reloadNotification(item.id);
                                         _loadNotifications();
                                       },
                                       onDelete: () async {
@@ -415,8 +401,7 @@ class _HomePageState extends State<HomePage> {
 class _GroupedItem {
   final NotificationItem item;
   final bool isShown;
-  final List<NotificationItem>? spamCopies;
-  _GroupedItem(this.item, this.isShown, {this.spamCopies});
+  _GroupedItem(this.item, this.isShown);
 }
 
 class _NotificationCard extends StatelessWidget {
@@ -424,7 +409,6 @@ class _NotificationCard extends StatelessWidget {
   final bool isShown;
   final bool isPast;
   final ThemeColors themeColors;
-  final List<NotificationItem>? spamCopies;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
   final VoidCallback onReload;
@@ -439,7 +423,6 @@ class _NotificationCard extends StatelessWidget {
     required this.onArchive,
     required this.onReload,
     required this.onDelete,
-    this.spamCopies,
   });
 
   @override
@@ -461,8 +444,7 @@ class _NotificationCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.title.isEmpty ||
-                              item.title ==
-                                  context.tr('create_name_hint')
+                              item.title == context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                     ),
@@ -472,14 +454,7 @@ class _NotificationCard extends StatelessWidget {
                     icon: const Icon(Icons.edit, size: 20),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CreatePage(
-                            initialItem: item,
-                          ),
-                        ),
-                      ).then((_) => onDelete());
+                      onEdit();
                     },
                     tooltip: context.tr('create_edit_title'),
                   ),
@@ -492,17 +467,6 @@ class _NotificationCard extends StatelessWidget {
                   Text(
                     item.body.isEmpty ? context.tr('home_no_body') : item.body,
                   ),
-                  if (spamCopies != null && spamCopies!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      '${spamCopies!.length} копий',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
                 ],
               ),
               actions: [
@@ -526,11 +490,11 @@ class _NotificationCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Icon(
                     item.hasRepeat
-                        ? Icons.refresh
+                        ? Icons.autorenew
                         : Icons.check_box_outline_blank,
                     color: item.hasRepeat
-                        ? Colors.blue[700]
-                        : Colors.orange[700],
+                        ? themeColors.primary
+                        : themeColors.accent,
                     size: 22,
                   ),
                 ),
@@ -545,9 +509,9 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: isShown
-                        ? Colors.orange[700]
-                        : (isPast ? Colors.orange[700] : Colors.blue[700]),
+                    color: isShown || isPast
+                        ? themeColors.error
+                        : themeColors.primary,
                   ),
                 ),
               ),
@@ -559,8 +523,7 @@ class _NotificationCard extends StatelessWidget {
                   children: [
                     Text(
                       item.title.isEmpty ||
-                              item.title ==
-                                  context.tr('create_name_hint')
+                              item.title == context.tr('create_name_hint')
                           ? context.tr('home_no_title')
                           : item.title,
                       style: const TextStyle(
@@ -577,7 +540,7 @@ class _NotificationCard extends StatelessWidget {
                         item.body,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey[700],
+                          color: themeColors.onScaffold.withOpacity(0.7),
                           height: 1.3,
                         ),
                         maxLines: 2,
@@ -588,7 +551,7 @@ class _NotificationCard extends StatelessWidget {
                         context.tr('home_no_body'),
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey[500],
+                          color: themeColors.disabled,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -598,13 +561,13 @@ class _NotificationCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.schedule,
-                              size: 12, color: Colors.blue[700]),
+                              size: 12, color: themeColors.primary),
                           const SizedBox(width: 4),
                           Text(
                             context.tr('home_repeat_regular'),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.blue[700],
+                              color: themeColors.primary,
                             ),
                           ),
                         ],
@@ -616,18 +579,15 @@ class _NotificationCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.campaign,
-                              size: 12, color: Colors.red[700]),
+                              size: 12, color: themeColors.error),
                           const SizedBox(width: 4),
                           Text(
-                            spamCopies != null
-                                ? '${spamCopies!.length} копий'
-                                : context.tr('home_spam',
-                                    namedArgs: {
-                                      'n': item.repeatIntervalMinutes.toString()
-                                    }),
+                            context.tr('home_spam', namedArgs: {
+                              'n': item.repeatIntervalMinutes.toString()
+                            }),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.red[700],
+                              color: themeColors.error,
                             ),
                           ),
                         ],
@@ -646,14 +606,16 @@ class _NotificationCard extends StatelessWidget {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete, size: 20, color: Colors.red),
+                        Icon(Icons.delete,
+                            size: 20, color: themeColors.error),
                         const SizedBox(width: 8),
                         Text(context.tr('home_delete')),
                       ],
                     ),
                   ),
                 ],
-                icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[600]),
+                icon: Icon(Icons.more_vert,
+                    size: 20, color: themeColors.disabled),
               ),
             ],
           ),

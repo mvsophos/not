@@ -20,6 +20,11 @@ class SettingsStorage {
     return _instance!;
   }
 
+  /// Сбрасывает singleton (только для тестов).
+  static void resetForTest() {
+    _instance = null;
+  }
+
   Box? _box;
 
   SettingsStorage._internal();
