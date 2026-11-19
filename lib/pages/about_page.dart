@@ -3,22 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
-import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
 
 class AboutPage extends StatefulWidget {
   final VoidCallback onThemeChanged;
   final Function(BuildContext) onLanguageChanged;
-  final AppThemeColor themeColor;
   final AppLanguage language;
-  final ThemeColors themeColors;
   const AboutPage({
     super.key,
     required this.onThemeChanged,
     required this.onLanguageChanged,
-    required this.themeColor,
     required this.language,
-    required this.themeColors,
   });
 
   @override
@@ -97,32 +92,40 @@ class _AboutPageState extends State<AboutPage> {
             onChanged: _toggleExactAlarm,
           ),
           const Divider(),
-          // Переключатель цветовой темы
-          ListTile(
-            leading: Icon(AppThemeConfig.getIcon(widget.themeColor)),
-            title: Text(context.tr('about_theme_color')),
-            subtitle: Text(context.tr('about_theme_current', namedArgs: {
-              'name': AppThemeConfig.getName(widget.themeColor),
-            })),
-            onTap: _cycleTheme,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Индикатор текущей темы
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _getThemeColor(),
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
+          // Переключатель цветовой темы.
+          // Подписан на AppThemeConfig.current, поэтому индикатор
+          // обновляется сразу после переключения, а не остаётся
+          // значением, полученным при открытии экрана.
+          ValueListenableBuilder<AppThemeColor>(
+            valueListenable: AppThemeConfig.current,
+            builder: (context, themeColor, _) {
+              return ListTile(
+                leading: Icon(AppThemeConfig.getIcon(themeColor)),
+                title: Text(context.tr('about_theme_color')),
+                subtitle: Text(context.tr('about_theme_current', namedArgs: {
+                  'name': AppThemeConfig.getName(themeColor),
+                })),
+                onTap: _cycleTheme,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Индикатор текущей темы
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _getThemeColor(themeColor),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Стрелка для прокрутки
+                    const Icon(Icons.chevron_right, color: Colors.grey),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                // Стрелка для прокрутки
-                const Icon(Icons.chevron_right, color: Colors.grey),
-              ],
-            ),
+              );
+            },
           ),
           // Подсказка о переключении
           Padding(
@@ -169,8 +172,8 @@ class _AboutPageState extends State<AboutPage> {
     );
   }
 
-  Color _getThemeColor() {
-    switch (widget.themeColor) {
+  Color _getThemeColor(AppThemeColor theme) {
+    switch (theme) {
       case AppThemeColor.blue:
         return Colors.blue;
       case AppThemeColor.dark:

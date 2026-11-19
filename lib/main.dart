@@ -5,6 +5,7 @@ import 'package:secretary_bird/storage/settings_storage.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
 import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
+import 'package:secretary_bird/widgets/splash_screen.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 Future<void> main() async {
@@ -59,7 +60,15 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _themeColor = widget.themeColor;
     _language = widget.language;
-    _loadTheme();
+    AppThemeConfig.current.value = _themeColor;
+
+    // Темы загружены в main() до runApp(), поэтому берём цвета
+    // из кэша синхронно: при старте не показываем экран-заглушку.
+    _themeColors = AppThemeConfig.getColorsSync(_themeColor);
+    _theme = _themeColors?.toThemeData();
+    _loading = _theme == null;
+    if (_loading) _loadTheme();
+
     // Надёжное восстановление языка: startLocale у EasyLocalization
     // работает не всегда, поэтому после первого кадра применяем локаль
     // из Hive явно. Hive — единственный источник истины для настроек.
@@ -88,12 +97,16 @@ class _MyAppState extends State<MyApp> {
 
   void _cycleTheme() async {
     final settings = await SettingsStorage.getInstance();
+    final next = AppThemeConfig.next(_themeColor);
+
+    // Индикаторы темы обновляем сразу, не дожидаясь загрузки ThemeData.
+    AppThemeConfig.current.value = next;
     setState(() {
-      _themeColor = AppThemeConfig.next(_themeColor);
-      _loading = true;
+      _themeColor = next;
     });
-    await settings.setThemeColor(_themeColor);
-    _loadTheme();
+
+    await settings.setThemeColor(next);
+    await _loadTheme();
   }
 
   void _cycleLanguage(BuildContext context) async {
@@ -113,9 +126,8 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     if (_loading || _theme == null || _themeColors == null) {
       return const MaterialApp(
-        home: Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
+        debugShowCheckedModeBanner: false,
+        home: SplashScreen(),
       );
     }
 

@@ -12,11 +12,27 @@ enum AppThemeColor {
 class AppThemeConfig {
   static Map<String, ThemeColors>? _cachedThemes;
 
+  /// Текущая тема приложения.
+  ///
+  /// Отдельные экраны (например, «О программе») подписываются на этот
+  /// notifier, чтобы индикатор темы обновлялся сразу после переключения,
+  /// а не оставался значением, полученным при открытии экрана.
+  static final ValueNotifier<AppThemeColor> current =
+      ValueNotifier<AppThemeColor>(AppThemeColor.blue);
+
   /// Загрузить все темы (кэшируется)
   static Future<Map<String, ThemeColors>> loadAllThemes() async {
     if (_cachedThemes != null) return _cachedThemes!;
     _cachedThemes = await ThemeLoader.loadAll();
     return _cachedThemes!;
+  }
+
+  /// Цвета темы из уже загруженного кэша.
+  ///
+  /// Возвращает null, если темы ещё не загружены. main() загружает их
+  /// до runApp(), поэтому при старте приложения кэш уже заполнен.
+  static ThemeColors? getColorsSync(AppThemeColor theme) {
+    return _cachedThemes?[theme.name] ?? _cachedThemes?['blue'];
   }
 
   /// Получить ThemeColors для конкретной темы

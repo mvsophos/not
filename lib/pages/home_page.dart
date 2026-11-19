@@ -8,6 +8,7 @@ import 'package:secretary_bird/pages/about_page.dart';
 import 'package:secretary_bird/utils/app_theme_config.dart';
 import 'package:secretary_bird/utils/theme_loader.dart';
 import 'package:secretary_bird/utils/app_language_config.dart';
+import 'package:secretary_bird/widgets/splash_screen.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onThemeChanged;
@@ -150,9 +151,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => AboutPage(
           onThemeChanged: widget.onThemeChanged,
           onLanguageChanged: (ctx) => widget.onLanguageChanged(ctx),
-          themeColor: widget.themeColor,
           language: widget.language,
-          themeColors: widget.themeColors,
         ),
       ),
     );
@@ -180,37 +179,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     if (!_isInitialized) {
-      return Scaffold(
-        backgroundColor: widget.themeColors.primary,
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.notifications,
-                  size: 80, color: widget.themeColors.onPrimary),
-              const SizedBox(height: 24),
-              Text(
-                context.tr('app_name'),
-                style: TextStyle(
-                  color: widget.themeColors.onPrimary,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr('splash_loading'),
-                style: TextStyle(
-                    color: widget.themeColors.onPrimary.withOpacity(0.7)),
-              ),
-            ],
-          ),
-        ),
-      );
+      return const SplashScreen();
     }
 
     final allItems = [..._scheduled, ..._shown];
