@@ -58,7 +58,7 @@
   "about_language": "Language",
   "about_language_hint": "Tap to cycle through languages",
   "about_exact_alarm": "Exact Notifications",
-  "about_exact_on": "Enabled: notification fires exactly on time, but requires separate Android permission.\n\nDisabled (default): notification may be delayed by a few minutes, but always works.",
+  "about_exact_on": "For short intervals, enable exact alarms and grant permission in Android. This option is off by default. Android can delay repeats during deep sleep even with exact alarms enabled.",
   "about_exact_denied": "Exact alarm permission not granted. Staying in inexact mode.",
   "about_theme_color": "Theme color",
   "about_theme_current": "Current: {name}",
@@ -103,7 +103,8 @@
   "create_unit_weeks": "Weeks",
   "create_unit_months": "Months",
   "create_spam_title": "Spam (reminder if unread)",
-  "create_spam_desc": "Send reminder every N minutes if not read, stops after 60 min total",
+  "create_spam_desc": "Repeat until marked as read. Delivery may be delayed during sleep.",
+  "create_interval_minutes": "{n} min",
   "create_autoreplan_title": "Replan immediately",
   "create_autoreplan_desc": "Schedule the next occurrence as soon as the notification fires (otherwise replan manually with the round arrow button)"
 }

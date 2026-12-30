@@ -39,6 +39,7 @@ class NotificationService {
   bool _hasNotificationPermission = false;
 
   Timer? _nativeCheckTimer;
+  final readActions = ValueNotifier<int>(0);
 
   static const Duration _checkInterval = Duration(seconds: 15);
   static const Duration _overdueThreshold = Duration(seconds: 5);
@@ -70,7 +71,8 @@ class NotificationService {
       iOS: iosSettings,
     );
 
-    await _plugin.initialize(initializationSettings);
+    await _plugin.initialize(initializationSettings,
+        onDidReceiveBackgroundNotificationResponse: onReminderAction);
 
     await RepeatScheduler.initialize(hivePath: _storage.boxPath);
 
@@ -82,6 +84,7 @@ class NotificationService {
     _hasNotificationPermission = permission ?? false;
     _notificationPermissionChecked = true;
 
+    await RepeatScheduler.applyReadActions(_storage);
     _startNativeCheckTimer();
     _isInitialized = true;
   }
@@ -155,7 +158,6 @@ class NotificationService {
 
     await _storage.save(item);
     await _scheduleNotification(item);
-    await _syncRepeatScheduler(item);
 
     return item;
   }
@@ -208,15 +210,13 @@ class NotificationService {
       isArchived: existing.isArchived,
       archivedAt: existing.archivedAt,
       // Если время перенесли в будущее — снимаем пометку "показано".
-      isShown:
-          updated.scheduledAt.isAfter(now) ? false : existing.isShown,
+      isShown: updated.scheduledAt.isAfter(now) ? false : existing.isShown,
       lastShownAt: existing.lastShownAt,
     );
 
     await _storage.save(item);
     await _cancelItemSchedules(item.id);
     await _scheduleNotification(item);
-    await _syncRepeatScheduler(item);
 
     return item;
   }
@@ -235,9 +235,13 @@ class NotificationService {
     final firedInBackground = await RepeatScheduler.scheduleFire(
       item,
       exact: _settings.useExactAlarm,
+      language: _settings.language.name,
     );
 
     if (firedInBackground) return;
+    if (item.hasSpam) {
+      throw StateError('Could not schedule reminder');
+    }
 
     final scheduledTime = tz.TZDateTime.from(
       item.scheduledAt,
@@ -316,28 +320,9 @@ class NotificationService {
   // Повторные напоминания до прочтения.
   // ---------------------------------------------------------------------------
 
-  Future<void> _syncRepeatScheduler(
-    NotificationItem item, {
-    bool resetSpamWindow = false,
-  }) async {
-    if (kIsWeb) return;
-
-    if (item.isArchived || item.isRead || !item.hasSpam) {
-      await RepeatScheduler.cancel(item.id);
-      return;
-    }
-
-    if (item.repeatIntervalMinutes <= 0) {
-      await RepeatScheduler.cancel(item.id);
-      return;
-    }
-
-    await RepeatScheduler.scheduleNext(
-      item,
-      exact: _settings.useExactAlarm,
-      resetWindow: resetSpamWindow,
-    );
-  }
+  Future<void> _startReminders(NotificationItem item) =>
+      RepeatScheduler.scheduleNext(item,
+          exact: _settings.useExactAlarm, language: _settings.language.name);
 
   Future<void> _cancelItemSchedules(int id) async {
     await _plugin.cancel(id);
@@ -356,6 +341,7 @@ class NotificationService {
     if (!_isInitialized || kIsWeb) return;
 
     // Фоновый isolate мог сдвинуть даты — перечитываем бокс.
+    if (await RepeatScheduler.applyReadActions(_storage)) readActions.value++;
     await _storage.refreshIfDirty();
 
     final now = DateTime.now();
@@ -517,7 +503,9 @@ class NotificationService {
       await _scheduleNotification(updated);
     }
 
-    await _syncRepeatScheduler(updated);
+    if (updated.hasSpam && !updated.scheduledAt.isAfter(DateTime.now())) {
+      await _startReminders(updated);
+    }
   }
 
   Future<void> reloadNotification(int id) async {
@@ -543,9 +531,6 @@ class NotificationService {
     await _storage.save(updated);
     await _cancelItemSchedules(id);
     await _scheduleNotification(updated);
-
-    // Спам продолжается с новым интервалом-окном от новой даты.
-    await _syncRepeatScheduler(updated, resetSpamWindow: true);
   }
 
   Future<void> deleteNotification(int id) async {
@@ -627,6 +612,7 @@ class NotificationService {
   Future<void> rescheduleAll() async {
     if (kIsWeb) return;
 
+    await RepeatScheduler.applyReadActions(_storage);
     await _plugin.cancelAll();
     await RepeatScheduler.cancelAll();
 
@@ -639,8 +625,8 @@ class NotificationService {
         await _scheduleNotification(item);
       }
 
-      if (item.hasSpam) {
-        await _syncRepeatScheduler(item);
+      if (item.hasSpam && !item.scheduledAt.isAfter(now)) {
+        await _startReminders(item);
       }
     }
 

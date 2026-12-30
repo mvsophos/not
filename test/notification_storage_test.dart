@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:secretary_bird/models/notification_item.dart';
@@ -9,6 +12,7 @@ import 'package:secretary_bird/storage/notification_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late final Directory tempDir;
   late NotificationStorage storage;
 
@@ -88,8 +92,8 @@ void main() {
     test('getScheduled/getShown делят уведомления по времени срабатывания',
         () async {
       final now = DateTime.now();
-      await storage.save(
-          item(id: 10, scheduledAt: now.add(const Duration(hours: 1))));
+      await storage
+          .save(item(id: 10, scheduledAt: now.add(const Duration(hours: 1))));
       await storage.save(
           item(id: 11, scheduledAt: now.subtract(const Duration(hours: 1))));
 
@@ -100,12 +104,14 @@ void main() {
     test('getScheduled/getShown: прочитанное и архив не попадают', () async {
       final now = DateTime.now();
 
-      await storage.save(
-          item(id: 20, scheduledAt: now.add(const Duration(hours: 1)),
-              isRead: true));
-      await storage.save(
-          item(id: 21, scheduledAt: now.subtract(const Duration(hours: 1)),
-              isArchived: true));
+      await storage.save(item(
+          id: 20,
+          scheduledAt: now.add(const Duration(hours: 1)),
+          isRead: true));
+      await storage.save(item(
+          id: 21,
+          scheduledAt: now.subtract(const Duration(hours: 1)),
+          isArchived: true));
 
       expect(storage.getScheduled(), isEmpty);
       expect(storage.getShown(), isEmpty);
@@ -192,48 +198,87 @@ void main() {
     });
   });
 
-  group('RepeatScheduler: спам-окно', () {
-    test('isSpamWindowExpired: окно 60 минут', () {
-      final start = DateTime(2026, 1, 1, 10, 0);
-
-      expect(
-        RepeatScheduler.isSpamWindowExpired(
-            start, start.add(const Duration(minutes: 59))),
-        isFalse,
-      );
-      // Ровно 60 минут — окно истекло, спам прекращается.
-      expect(
-        RepeatScheduler.isSpamWindowExpired(
-            start, start.add(const Duration(minutes: 60))),
-        isTrue,
-      );
-      expect(
-        RepeatScheduler.isSpamWindowExpired(
-            start, start.add(const Duration(minutes: 120))),
-        isTrue,
-      );
+  group('RepeatScheduler', () {
+    final start = DateTime(2026, 1, 1, 10);
+    test('повторы продолжаются после первого часа', () {
+      for (final minutes in [1, 3, 5, 10, 1440]) {
+        final shown = start.add(const Duration(hours: 2));
+        expect(RepeatScheduler.nextReminder(shown, minutes),
+            shown.add(Duration(minutes: minutes)));
+      }
     });
 
-    test('isNextFireInsideWindow: показ внутри окна разрешён', () {
-      final start = DateTime(2026, 1, 1, 10, 0);
+    test('отметка относится только к текущему срабатыванию', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await storage
+          .save(item(id: 1, scheduledAt: start, repeatIntervalMinutes: 1));
+      await prefs.setInt('read_occurrence_1', 42);
+      await RepeatScheduler.applyReadActions(storage);
+      expect(storage.getById(1)!.isRead, isFalse);
+      await prefs.setInt('read_occurrence_1', start.millisecondsSinceEpoch);
+      await RepeatScheduler.applyReadActions(storage);
+      expect(storage.getById(1)!.isArchived, isTrue);
+      expect(storage.getById(1)!.isRead, isTrue);
+      expect(prefs.containsKey('read_occurrence_1'), isFalse);
+    });
 
-      // +15, +45 минут — внутри окна.
-      expect(
-        RepeatScheduler.isNextFireInsideWindow(
-            start, start.add(const Duration(minutes: 45))),
-        isTrue,
-      );
-      // Ровно на границе (60 минут) и позже — уже вне окна.
-      expect(
-        RepeatScheduler.isNextFireInsideWindow(
-            start, start.add(const Duration(minutes: 60))),
-        isFalse,
-      );
-      expect(
-        RepeatScheduler.isNextFireInsideWindow(
-            start, start.add(const Duration(minutes: 75))),
-        isFalse,
-      );
+    test('один повтор и отмена без затрагивания регулярного расписания',
+        () async {
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(AndroidAlarmManager.channel,
+          (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(
+          AndroidAlarmManager.channel, null));
+      final reminder = item(
+              id: 5,
+              scheduledAt: start,
+              repeatIntervalMinutes: 3,
+              repeatType: RepeatType.daily)
+          .copyWith(autoReplanOnShow: true);
+      await storage.save(reminder);
+      await RepeatScheduler.scheduleNext(reminder, exact: true, language: 'ru');
+      final alarm =
+          calls.singleWhere((call) => call.method == 'Alarm.oneShotAt');
+      expect(alarm.arguments[0], 1000005);
+      expect(alarm.arguments[2], isTrue);
+      expect(alarm.arguments[3], isTrue);
+      expect(alarm.arguments[4], isTrue);
+      expect(alarm.arguments[6], isTrue);
+      calls.clear();
+      final action =
+          RepeatScheduler.actions(start.millisecondsSinceEpoch, 'ru').single;
+      expect(action.title, 'Прочитано');
+      await RepeatScheduler.handleAction(NotificationResponse(
+        notificationResponseType:
+            NotificationResponseType.selectedNotificationAction,
+        id: 5,
+        actionId: action.id,
+      ));
+      expect(calls.single.method, 'Alarm.cancel');
+      expect(calls.single.arguments, [1000005]);
+      await RepeatScheduler.applyReadActions(storage);
+      expect(storage.getById(5)!.isArchived, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('repeat_scheduler_5'), isFalse);
+    });
+
+    test('старая кнопка не отменяет новый повтор', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          'repeat_scheduler_1', jsonEncode({'startedAt': 123}));
+      await RepeatScheduler.handleAction(const NotificationResponse(
+        notificationResponseType:
+            NotificationResponseType.selectedNotificationAction,
+        id: 1,
+        actionId: 'read_42',
+      ));
+      expect(prefs.containsKey('repeat_scheduler_1'), isTrue);
+      expect(prefs.containsKey('read_occurrence_1'), isFalse);
     });
   });
 }

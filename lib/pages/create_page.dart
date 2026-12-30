@@ -69,7 +69,7 @@ class _CreatePageState extends State<CreatePage> {
       _customRepeatUnit = item.customRepeatUnit;
       _customRepeatValue = item.customRepeatValue;
       _spamEnabled = item.hasSpam;
-      _spamInterval = item.repeatIntervalMinutes.toDouble();
+      if (item.hasSpam) _spamInterval = item.repeatIntervalMinutes.toDouble();
       _autoReplanOnShow = item.autoReplanOnShow;
       _selectedSound = item.soundName;
       _soundType = item.soundType;
@@ -429,22 +429,22 @@ class _CreatePageState extends State<CreatePage> {
                           ],
                         ),
                       ],
-                    const SizedBox(height: 8),
-                    // Автоперепланирование при срабатывании
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _autoReplanOnShow,
-                      onChanged: (val) {
-                        setState(() => _autoReplanOnShow = val ?? false);
-                      },
-                      title: Text(context.tr('create_autoreplan_title')),
-                      subtitle: Text(
-                        context.tr('create_autoreplan_desc'),
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.grey),
+                      const SizedBox(height: 8),
+                      // Автоперепланирование при срабатывании
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _autoReplanOnShow,
+                        onChanged: (val) {
+                          setState(() => _autoReplanOnShow = val ?? false);
+                        },
+                        title: Text(context.tr('create_autoreplan_title')),
+                        subtitle: Text(
+                          context.tr('create_autoreplan_desc'),
+                          style:
+                              const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
                       ),
-                    ),
                     ],
                     const Divider(),
                     // Спам
@@ -482,6 +482,20 @@ class _CreatePageState extends State<CreatePage> {
                       ],
                     ),
                     if (_spamEnabled) ...[
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final minutes in [1, 3, 5, 10])
+                            ChoiceChip(
+                              label: Text(context.tr('create_interval_minutes',
+                                  namedArgs: {'n': minutes.toString()})),
+                              selected: _spamInterval == minutes,
+                              onSelected: (_) => setState(() {
+                                _spamInterval = minutes.toDouble();
+                              }),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -494,13 +508,19 @@ class _CreatePageState extends State<CreatePage> {
                               min: 1,
                               max: 1440,
                               divisions: 1439,
-                              label: '${_spamInterval.toInt()} мин',
+                              label: context.tr('create_interval_minutes',
+                                  namedArgs: {
+                                    'n': _spamInterval.toInt().toString()
+                                  }),
                               onChanged: (val) {
                                 setState(() => _spamInterval = val);
                               },
                             ),
                           ),
-                          Text('${_spamInterval.toInt()} мин'),
+                          Text(context.tr('create_interval_minutes',
+                              namedArgs: {
+                                'n': _spamInterval.toInt().toString()
+                              })),
                         ],
                       ),
                     ],

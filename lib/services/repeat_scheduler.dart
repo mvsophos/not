@@ -10,13 +10,68 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
-import 'package:secretary_bird/utils/app_constants.dart';
+
+@pragma('vm:entry-point')
+void onReminderAction(NotificationResponse response) async {
+  DartPluginRegistrant.ensureInitialized();
+  await RepeatScheduler.handleAction(response);
+}
 
 class RepeatScheduler {
   RepeatScheduler._();
 
-  /// Состояние спам-цепочки (каждые N минут до прочтения или до
-  /// истечения окна AppConstants.spamDurationMinutes).
+  static const _readPrefix = 'read_occurrence_';
+
+  static List<AndroidNotificationAction> actions(
+      int occurrence, String language) {
+    final label = switch (language) {
+      'ru' => 'Прочитано',
+      'fr' => 'Marquer comme lu',
+      _ => 'Mark as read',
+    };
+    return [AndroidNotificationAction('read_$occurrence', label)];
+  }
+
+  static Future<void> handleAction(NotificationResponse response) async {
+    final id = response.id;
+    final action = response.actionId;
+    if (id == null || action == null || !action.startsWith('read_')) return;
+    final occurrence = int.tryParse(action.substring(5));
+    if (occurrence == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final raw = prefs.getString(_spamStateKey(id));
+    if (raw == null || jsonDecode(raw)['startedAt'] != occurrence) return;
+    // Hive принадлежит основному isolate. Сохраняем отметку для него.
+    await prefs.setInt('$_readPrefix$id', occurrence);
+    await prefs.remove(_spamStateKey(id));
+    await AndroidAlarmManager.cancel(_spamAlarmId(id));
+  }
+
+  static Future<bool> applyReadActions(NotificationStorage storage) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    var changed = false;
+    for (final key
+        in prefs.getKeys().where((k) => k.startsWith(_readPrefix)).toList()) {
+      final id = int.tryParse(key.substring(_readPrefix.length));
+      final item = id == null ? null : storage.getById(id);
+      final occurrence = prefs.getInt(key);
+      if (item != null &&
+          item.hasSpam &&
+          !item.isArchived &&
+          !(item.hasRepeat && item.autoReplanOnShow) &&
+          item.scheduledAt.millisecondsSinceEpoch == occurrence) {
+        final read = item.copyWith(
+            isRead: true, isArchived: true, archivedAt: DateTime.now());
+        await storage.save(read);
+        changed = true;
+      }
+      await prefs.remove(key);
+    }
+    return changed;
+  }
+
   static const String _spamStatePrefix = 'repeat_scheduler_';
 
   /// Состояние запланированного срабатывания повторяющегося
@@ -56,64 +111,17 @@ class RepeatScheduler {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Спам-окно: чистые проверки, удобные для тестирования.
-  // ---------------------------------------------------------------------------
+  static DateTime nextReminder(DateTime shownAt, int minutes) =>
+      shownAt.add(Duration(minutes: minutes));
 
-  /// Истекло ли спам-окно: прошло ли с его начала
-  /// не меньше AppConstants.spamDurationMinutes минут.
-  static bool isSpamWindowExpired(DateTime startedAt, DateTime now) {
-    return now.difference(startedAt).inMinutes >=
-        AppConstants.spamDurationMinutes;
-  }
-
-  /// Попадает ли следующий показ уведомления в спам-окно.
-  static bool isNextFireInsideWindow(DateTime startedAt, DateTime nextTime) {
-    final windowEnd = startedAt.add(
-      const Duration(minutes: AppConstants.spamDurationMinutes),
-    );
-    return nextTime.isBefore(windowEnd);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Спам: повторные напоминания до прочтения.
-  // ---------------------------------------------------------------------------
-
-  /// Запускает цепочку повторных уведомлений.
-  ///
-  /// notificationId остаётся стабильным.
-  ///
-  /// [resetWindow] — начать спам-окно заново (используется при
-  /// перепланировании уведомления вручную: двойная стрелка на карточке).
   static Future<void> scheduleNext(
     NotificationItem item, {
     required bool exact,
-    bool resetWindow = false,
+    required String language,
   }) async {
-    if (kIsWeb || !item.hasSpam) return;
-
+    if (kIsWeb || !item.hasSpam || item.isRead || item.isArchived) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-
-    // Окно спама отсчитывается от момента срабатывания исходного
-    // уведомления. Если цепочка уже была запущена — окно сохраняется,
-    // чтобы изменение интервала не продлевало суммарную длительность.
-    final existingRaw = prefs.getString(_spamStateKey(item.id));
-
-    int startedAtMs;
-
-    if (!resetWindow && existingRaw != null) {
-      try {
-        final existing = jsonDecode(existingRaw) as Map<String, dynamic>;
-        startedAtMs = existing['startedAt'] as int? ??
-            item.scheduledAt.millisecondsSinceEpoch;
-      } catch (_) {
-        startedAtMs = item.scheduledAt.millisecondsSinceEpoch;
-      }
-    } else {
-      startedAtMs = item.scheduledAt.millisecondsSinceEpoch;
-    }
-
+    final startedAtMs = item.scheduledAt.millisecondsSinceEpoch;
     final state = <String, dynamic>{
       'id': item.id,
       'title': item.title,
@@ -126,6 +134,7 @@ class RepeatScheduler {
       'exact': exact,
       'active': true,
       'startedAt': startedAtMs,
+      'language': language,
     };
 
     await prefs.setString(
@@ -136,14 +145,7 @@ class RepeatScheduler {
     // На всякий случай убираем старый alarm.
     await AndroidAlarmManager.cancel(_spamAlarmId(item.id));
 
-    final now = DateTime.now();
-
-    final baseTime = item.scheduledAt.isAfter(now) ? item.scheduledAt : now;
-
-    final nextTime = baseTime.add(
-      Duration(minutes: item.repeatIntervalMinutes),
-    );
-
+    final nextTime = nextReminder(DateTime.now(), item.repeatIntervalMinutes);
     final scheduled = await AndroidAlarmManager.oneShotAt(
       nextTime,
       _spamAlarmId(item.id),
@@ -184,7 +186,7 @@ class RepeatScheduler {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
-    final keys = prefs.getKeys().where(
+    final keys = prefs.getKeys().toList().where(
           (key) =>
               key.startsWith(_spamStatePrefix) ||
               key.startsWith(_fireStatePrefix),
@@ -223,15 +225,19 @@ class RepeatScheduler {
   static Future<bool> scheduleFire(
     NotificationItem item, {
     required bool exact,
+    required String language,
   }) async {
     if (kIsWeb) return false;
-    if (!item.hasRepeat || !item.autoReplanOnShow) return false;
+    if (!item.hasSpam && !(item.hasRepeat && item.autoReplanOnShow)) {
+      return false;
+    }
 
     final prefs = await SharedPreferences.getInstance();
 
     final state = <String, dynamic>{
       'id': item.id,
       'item': item.toMap(),
+      'language': language,
       'exact': exact,
       'active': true,
     };
@@ -240,7 +246,7 @@ class RepeatScheduler {
 
     await AndroidAlarmManager.cancel(item.id);
 
-    await AndroidAlarmManager.oneShotAt(
+    final scheduled = await AndroidAlarmManager.oneShotAt(
       item.scheduledAt,
       item.id,
       _firedAlarmCallback,
@@ -250,7 +256,8 @@ class RepeatScheduler {
       rescheduleOnReboot: true,
     );
 
-    return true;
+    if (!scheduled) await prefs.remove(_fireStateKey(item.id));
+    return scheduled;
   }
 
   /// Этот метод вызывается Android AlarmManager в отдельном
@@ -292,7 +299,9 @@ class RepeatScheduler {
 
     // Читаем актуальное состояние из Hive: уведомление могло быть
     // прочитано или уже перепланировано основным isolate.
-    final current = await _readItemFromHive(id);
+    final current = item.hasRepeat && item.autoReplanOnShow
+        ? await _readItemFromHive(id)
+        : null;
 
     if (current != null) {
       if (current.isRead || current.isArchived) {
@@ -307,8 +316,17 @@ class RepeatScheduler {
       }
     }
 
-    // Показываем уведомление.
-    await _showNotification(id, item);
+    final language = state['language'] as String? ?? 'en';
+    await prefs.reload();
+    if (prefs.getString(_fireStateKey(id)) != raw) return;
+    if (item.hasSpam) {
+      await scheduleNext(item, exact: exact, language: language);
+    }
+    await _showNotification(id, item, language);
+    if (!item.hasRepeat || !item.autoReplanOnShow) {
+      await prefs.remove(_fireStateKey(id));
+      return;
+    }
 
     // Перепланирование: сдвигаем дату на следующий повтор,
     // пропуская прошедшие даты.
@@ -339,6 +357,7 @@ class RepeatScheduler {
       jsonEncode(<String, dynamic>{
         'id': id,
         'item': updated.toMap(),
+        'language': language,
         'exact': exact,
         'active': true,
       }),
@@ -366,7 +385,10 @@ class RepeatScheduler {
 
       if (path == null) return null;
 
-      Hive.init(path);
+      // Hive Box.path указывает на файл, а Hive.init ожидает каталог.
+      Hive.init(path.endsWith('.hive')
+          ? path.substring(0, path.lastIndexOf('/'))
+          : path);
       return await Hive.openBox<String>('notifications');
     } catch (_) {
       return null;
@@ -413,7 +435,8 @@ class RepeatScheduler {
   // Показ уведомления из фонового isolate.
   // ---------------------------------------------------------------------------
 
-  static Future<void> _showNotification(int id, NotificationItem item) async {
+  static Future<void> _showNotification(
+      int id, NotificationItem item, String language) async {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         'reminder_channel',
@@ -422,6 +445,9 @@ class RepeatScheduler {
         importance: Importance.max,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
+        actions: item.hasSpam
+            ? actions(item.scheduledAt.millisecondsSinceEpoch, language)
+            : null,
         sound: _getAndroidSound(item.soundName, item.soundType),
         vibrationPattern: item.vibrationEnabled
             ? Int64List.fromList(item.vibrationPattern)
@@ -437,7 +463,8 @@ class RepeatScheduler {
       ),
     );
 
-    await plugin.initialize(initializationSettings);
+    await plugin.initialize(initializationSettings,
+        onDidReceiveBackgroundNotificationResponse: onReminderAction);
 
     // Удаляем предыдущее отображение этого напоминания, чтобы
     // стабильный ID не превратился в "обновление" существующего.
@@ -496,19 +523,9 @@ class RepeatScheduler {
       return;
     }
 
-    // Суммарная длительность спама ограничена константой:
-    // когда с начала окна прошло больше spamDurationMinutes минут,
-    // повторные уведомления прекращаются автоматически.
-    final startedAtMs = state['startedAt'] as int?;
-    if (startedAtMs != null) {
-      final startedAt = DateTime.fromMillisecondsSinceEpoch(startedAtMs);
-
-      if (isSpamWindowExpired(startedAt, DateTime.now())) {
-        await prefs.remove(_spamStateKey(id));
-        await AndroidAlarmManager.cancel(_spamAlarmId(id));
-        return;
-      }
-    }
+    final occurrence = state['startedAt'] as int?;
+    if (occurrence == null) return;
+    final language = state['language'] as String? ?? 'en';
 
     final soundName = state['soundName'] as String? ?? 'default';
 
@@ -530,6 +547,13 @@ class RepeatScheduler {
         importance: Importance.max,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
+        color: const Color(0xFFD32F2F),
+        actions: actions(occurrence, language),
+        subText: switch (language) {
+          'ru' => 'Не прочитано',
+          'fr' => 'Non lu',
+          _ => 'Unread',
+        },
         sound: _getAndroidSound(soundName, soundType),
         vibrationPattern:
             vibrationEnabled ? Int64List.fromList(vibrationPattern) : null,
@@ -544,8 +568,11 @@ class RepeatScheduler {
       ),
     );
 
-    await plugin.initialize(initializationSettings);
+    await plugin.initialize(initializationSettings,
+        onDidReceiveBackgroundNotificationResponse: onReminderAction);
 
+    await prefs.reload();
+    if (prefs.getString(_spamStateKey(id)) != raw) return;
     // Удаляем предыдущее отображение этого напоминания.
     //
     // Благодаря этому стабильный ID не превращается просто
@@ -561,26 +588,15 @@ class RepeatScheduler {
       payload: id.toString(),
     );
 
-    // Планируем следующий alarm.
-    //
-    // Состояние в SharedPreferences уже содержит всё,
-    // что нужно для следующего запуска.
-    final nextTime = DateTime.now().add(
-      Duration(minutes: intervalMinutes),
-    );
-
-    final exact = state['exact'] as bool? ?? true;
-
-    // Если следующий интервал выходит за пределы спам-окна —
-    // цепочку прекращаем: alarm больше не ставится.
-    if (startedAtMs != null &&
-        !isNextFireInsideWindow(
-          DateTime.fromMillisecondsSinceEpoch(startedAtMs),
-          nextTime,
-        )) {
-      await prefs.remove(_spamStateKey(id));
+    await prefs.reload();
+    if (prefs.getString(_spamStateKey(id)) != raw) {
+      if (prefs.getInt('$_readPrefix$id') == occurrence) {
+        await plugin.cancel(id);
+      }
       return;
     }
+    final nextTime = nextReminder(DateTime.now(), intervalMinutes);
+    final exact = state['exact'] as bool? ?? true;
 
     await AndroidAlarmManager.oneShotAt(
       nextTime,

@@ -33,7 +33,6 @@ class _HomePageState extends State<HomePage> {
   late final NotificationService _service;
   List<NotificationItem> _scheduled = [];
   List<NotificationItem> _shown = [];
-  bool _loading = true;
   bool _isInitialized = false;
 
   @override
@@ -47,11 +46,9 @@ class _HomePageState extends State<HomePage> {
     try {
       await _service.init();
       if (mounted) {
-        setState(() {
-          _isInitialized = true;
-          _loading = false;
-        });
-        _loadNotifications();
+        _service.readActions.addListener(_loadNotifications);
+        await _loadNotifications();
+        if (!mounted) return;
         _checkPermission();
       }
     } catch (e) {
@@ -59,10 +56,15 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         setState(() {
           _isInitialized = true;
-          _loading = false;
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    if (_isInitialized) _service.readActions.removeListener(_loadNotifications);
+    super.dispose();
   }
 
   Future<void> _checkPermission() async {
@@ -120,7 +122,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadNotifications() async {
     _scheduled = _service.getScheduled();
     _shown = _service.getShown();
-    setState(() => _loading = false);
+    setState(() => _isInitialized = true);
   }
 
   Future<void> _refresh() async {
@@ -217,139 +219,136 @@ class _HomePageState extends State<HomePage> {
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : allItems.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.notifications_off,
-                            size: 80, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          context.tr('home_empty'),
-                          style:
-                              TextStyle(color: Colors.grey[600], fontSize: 16),
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton.icon(
-                          onPressed: _navigateToCreate,
-                          icon: const Icon(Icons.add),
-                          label: Text(context.tr('home_create')),
-                        ),
-                      ],
+        child: allItems.isEmpty
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.notifications_off,
+                        size: 80, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    Text(
+                      context.tr('home_empty'),
+                      style:
+                          TextStyle(color: Colors.grey[600], fontSize: 16),
                     ),
-                  )
-                : Column(
-                    children: [
-                      if (_shown.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? widget.themeColors.shownDark
-                              : widget.themeColors.shownLight,
-                          child: ListTile(
-                            leading: Icon(Icons.check_circle,
-                                color: widget.themeColors.accent),
-                            title: Text(
-                              context.tr('home_archive_all'),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(
-                              context.tr('home_archive_all_count',
-                                  namedArgs: {'n': _shown.length.toString()}),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            onTap: () async {
-                              await _service.archiveAllShown();
-                              _loadNotifications();
-                            },
-                          ),
+                    const SizedBox(height: 8),
+                    ElevatedButton.icon(
+                      onPressed: _navigateToCreate,
+                      icon: const Icon(Icons.add),
+                      label: Text(context.tr('home_create')),
+                    ),
+                  ],
+                ),
+              )
+            : Column(
+                children: [
+                  if (_shown.isNotEmpty)
+                    Container(
+                      width: double.infinity,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? widget.themeColors.shownDark
+                          : widget.themeColors.shownLight,
+                      child: ListTile(
+                        leading: Icon(Icons.check_circle,
+                            color: widget.themeColors.accent),
+                        title: Text(
+                          context.tr('home_archive_all'),
+                          style:
+                              const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                      Expanded(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 80),
-                          itemCount: grouped.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 4),
-                          itemBuilder: (context, groupIndex) {
-                            final dateKey = grouped.keys.toList()[groupIndex];
-                            final items = grouped[dateKey]!;
-
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                                  child: Text(
-                                    _formatDateLabel(
-                                        items.first.item.scheduledAt),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: widget.themeColors.disabled,
-                                    ),
-                                  ),
-                                ),
-                                ...items.map((groupedItem) {
-                                  final item = groupedItem.item;
-                                  final isShown = groupedItem.isShown;
-                                  final isPast =
-                                      item.scheduledAt.isBefore(DateTime.now());
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 2,
-                                    ),
-                                    child: _NotificationCard(
-                                      item: item,
-                                      isShown: isShown,
-                                      isPast: isPast,
-                                      themeColors: widget.themeColors,
-                                      onEdit: () async {
-                                        // Выход без сохранения оставляет
-                                        // старую версию нетронутой.
-                                        await Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => CreatePage(
-                                              initialItem: item,
-                                            ),
-                                          ),
-                                        );
-                                        _loadNotifications();
-                                      },
-                                      onArchive: () async {
-                                        await _service.archiveOneTime(item.id);
-                                        _loadNotifications();
-                                      },
-                                      onReload: () async {
-                                        await _service
-                                            .reloadNotification(item.id);
-                                        _loadNotifications();
-                                      },
-                                      onDelete: () async {
-                                        await _service
-                                            .deleteNotification(item.id);
-                                        _loadNotifications();
-                                      },
-                                    ),
-                                  );
-                                }),
-                              ],
-                            );
-                          },
-                          // Отступ снизу чтобы последний элемент не перекрывался FAB
-                          addAutomaticKeepAlives: true,
-                          addRepaintBoundaries: true,
-                          addSemanticIndexes: true,
+                        subtitle: Text(
+                          context.tr('home_archive_all_count',
+                              namedArgs: {'n': _shown.length.toString()}),
+                          style: const TextStyle(fontSize: 12),
                         ),
+                        onTap: () async {
+                          await _service.archiveAllShown();
+                          _loadNotifications();
+                        },
                       ),
-                    ],
+                    ),
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 80),
+                      itemCount: grouped.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(height: 4),
+                      itemBuilder: (context, groupIndex) {
+                        final dateKey = grouped.keys.toList()[groupIndex];
+                        final items = grouped[dateKey]!;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                              child: Text(
+                                _formatDateLabel(
+                                    items.first.item.scheduledAt),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: widget.themeColors.disabled,
+                                ),
+                              ),
+                            ),
+                            ...items.map((groupedItem) {
+                              final item = groupedItem.item;
+                              final isShown = groupedItem.isShown;
+                              final isPast =
+                                  item.scheduledAt.isBefore(DateTime.now());
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                child: _NotificationCard(
+                                  item: item,
+                                  isShown: isShown,
+                                  isPast: isPast,
+                                  themeColors: widget.themeColors,
+                                  onEdit: () async {
+                                    // Выход без сохранения оставляет
+                                    // старую версию нетронутой.
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => CreatePage(
+                                          initialItem: item,
+                                        ),
+                                      ),
+                                    );
+                                    _loadNotifications();
+                                  },
+                                  onArchive: () async {
+                                    await _service.archiveOneTime(item.id);
+                                    _loadNotifications();
+                                  },
+                                  onReload: () async {
+                                    await _service
+                                        .reloadNotification(item.id);
+                                    _loadNotifications();
+                                  },
+                                  onDelete: () async {
+                                    await _service
+                                        .deleteNotification(item.id);
+                                    _loadNotifications();
+                                  },
+                                ),
+                              );
+                            }),
+                          ],
+                        );
+                      },
+                      // Отступ снизу чтобы последний элемент не перекрывался FAB
+                      addAutomaticKeepAlives: true,
+                      addRepaintBoundaries: true,
+                      addSemanticIndexes: true,
+                    ),
                   ),
+                ],
+              ),
       ),
       floatingActionButton: SafeArea(
         child: Badge(
