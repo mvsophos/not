@@ -52,6 +52,7 @@
   "create_interval_minutes": "{n} min",
   "create_autoreplan_title": "Replanifier immédiatement",
   "create_autoreplan_desc": "Planifier la prochaine occurrence dès le déclenchement (sinon replanification manuelle via le bouton à flèche ronde)",
+  "create_sound_error": "Impossible de sélectionner un son de notification",
   "create_sound_title": "Son de notification",
   "create_builtin_sound": "Son intégré",
   "create_custom_sound": "Utiliser un son personnalisé",

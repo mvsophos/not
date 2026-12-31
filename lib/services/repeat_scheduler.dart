@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/services/reminder_details.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
+import 'package:secretary_bird/utils/notification_assets.dart';
 
 @pragma('vm:entry-point')
 void onReminderAction(NotificationResponse response) async {
@@ -171,9 +172,12 @@ class RepeatScheduler {
     DateTime next,
   ) async {
     final language = state['language'] as String? ?? 'en';
+    final soundName =
+        NotificationSounds.resolve(state['soundName'] as String? ?? 'default');
+    state['soundName'] = soundName;
     final details = await prepareReminderDetails(
       amplitude: state['amplitude'] as int? ?? 0,
-      soundName: state['soundName'] as String? ?? 'default',
+      soundName: soundName,
       soundType: state['soundType'] as String? ?? 'default',
       vibrationEnabled: state['vibrationEnabled'] as bool? ?? true,
       vibrationPattern: (state['vibrationPattern'] as List).cast<int>(),

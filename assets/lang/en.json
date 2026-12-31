@@ -32,6 +32,7 @@
   "create_repeat_title": "Repeat if unread",
   "create_repeat_desc": "Reminder will repeat at the specified interval",
   "create_repeat_every": "Every ",
+  "create_sound_error": "Could not select a notification sound",
   "create_sound_title": "Notification Sound",
   "create_builtin_sound": "Built-in Sound",
   "create_custom_sound": "Use custom sound",

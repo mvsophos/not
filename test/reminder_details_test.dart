@@ -9,11 +9,12 @@ void main() {
   AndroidNotificationDetails details(
     String name, {
     bool enabled = true,
+    String sound = 'default',
     List<int> saved = const [100, 500],
   }) {
     return reminderDetails(
-      soundName: 'default',
-      soundType: 'default',
+      soundName: sound,
+      soundType: sound == 'default' ? 'default' : 'system',
       vibrationEnabled: enabled,
       vibrationPattern: saved,
       patternName: name,
@@ -51,6 +52,22 @@ void main() {
       throw PlatformException(code: 'unsupported');
     });
     expect((await prepare()).channelId, fallback.channelId);
+  });
+
+  test('разные звуки телефона получают разные каналы при одной вибрации', () {
+    const uri = 'content://media/internal/audio/media/42';
+    final first = details('double', sound: uri);
+    final second = details('double', sound: 'content://media/internal/audio/media/43');
+    expect(first.sound, isA<UriAndroidNotificationSound>());
+    expect(first.channelId, isNot(second.channelId));
+    expect(first.channelId, details('double', sound: uri).channelId);
+    expect(first.vibrationPattern, second.vibrationPattern);
+  });
+
+  test('старые фиктивные звуки заменяются стандартным', () {
+    for (final name in ['sonic', 'sounds/bell.ogg', 'sounds/alert.ogg']) {
+      expect(details('short', sound: name).sound, isNull);
+    }
   });
 
   test('тройной сигнал начинается сразу и имеет три импульса', () {

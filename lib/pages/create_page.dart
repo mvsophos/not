@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/services/notification_service.dart';
 import 'package:secretary_bird/services/reminder_details.dart';
@@ -35,10 +37,10 @@ class _CreatePageState extends State<CreatePage> {
 
   // Звук
   String _selectedSound = 'default';
-  // ignore: unused_field
-  String _soundType = 'default';
-  bool _useCustomSound = false;
-  String? _customSound;
+  static const _sounds = MethodChannel('secretary_bird/sound');
+  String? _soundTitle;
+  bool get _canPickSound =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   // Вибрация
   bool _vibrationEnabled = true;
@@ -83,8 +85,10 @@ class _CreatePageState extends State<CreatePage> {
       _spamEnabled = item.hasSpam;
       if (item.hasSpam) _spamInterval = item.repeatIntervalMinutes.toDouble();
       _autoReplanOnShow = item.autoReplanOnShow;
-      _selectedSound = item.soundName;
-      _soundType = item.soundType;
+      _selectedSound = NotificationSounds.resolve(item.soundName);
+      if (_canPickSound && _selectedSound.startsWith('content://')) {
+        _loadSoundTitle(_selectedSound);
+      }
       _vibrationEnabled = item.vibrationEnabled;
       if (_strengths.containsKey(item.vibrationAmplitude)) {
         _vibrationAmplitude = item.vibrationAmplitude;
@@ -131,6 +135,33 @@ class _CreatePageState extends State<CreatePage> {
     }
   }
 
+  Future<void> _loadSoundTitle(String uri) async {
+    try {
+      final title = await _sounds.invokeMethod<String>('title', uri);
+      if (mounted && _selectedSound == uri) {
+        setState(() => _soundTitle = title);
+      }
+    } on PlatformException {
+      // Сохраняем выбранный URI, даже если название сейчас недоступно.
+    }
+  }
+
+  Future<void> _pickSound() async {
+    try {
+      final choice = await _sounds.invokeMapMethod<String, String?>(
+        'pick',
+        _selectedSound,
+      );
+      if (!mounted || choice == null) return;
+      setState(() {
+        _selectedSound = choice['uri'] ?? 'default';
+        _soundTitle = choice['title'];
+      });
+    } on PlatformException {
+      if (mounted) _showError(context.tr('create_sound_error'));
+    }
+  }
+
   Future<void> _save() async {
     final scheduled = DateTime(
       _selectedDate.year,
@@ -145,16 +176,8 @@ class _CreatePageState extends State<CreatePage> {
       return;
     }
 
-    // Определяем звук
-    String soundName;
-    String soundType;
-    if (_useCustomSound && _customSound != null) {
-      soundName = _customSound!;
-      soundType = 'custom';
-    } else {
-      soundName = _selectedSound;
-      soundType = _selectedSound == 'default' ? 'default' : 'built_in';
-    }
+    final soundName = _selectedSound;
+    final soundType = soundName == 'default' ? 'default' : 'system';
 
     // Определяем вибрацию
     List<int> vibrationPattern;
@@ -572,58 +595,16 @@ class _CreatePageState extends State<CreatePage> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: _selectedSound,
-                      decoration: InputDecoration(
-                        labelText: context.tr('create_builtin_sound'),
-                        border: OutlineInputBorder(),
-                      ),
-                      items: NotificationSounds.builtIn.entries.map((e) {
-                        return DropdownMenuItem(
-                          value: e.value,
-                          child: Text(context.tr(e.key)),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        setState(() {
-                          _selectedSound = val!;
-                          // ignore: unused_local_variable
-                          _soundType = 'built_in';
-                        });
-                      },
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_selectedSound == 'default'
+                          ? context.tr('sound_default')
+                          : _soundTitle ?? context.tr('sound_system')),
+                      trailing: _canPickSound
+                          ? const Icon(Icons.chevron_right)
+                          : null,
+                      onTap: _canPickSound ? _pickSound : null,
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _useCustomSound,
-                          onChanged: (val) {
-                            setState(() {
-                              _useCustomSound = val!;
-                              if (!_useCustomSound) {
-                                _customSound = null;
-                              }
-                            });
-                          },
-                        ),
-                        Text(context.tr('create_custom_sound')),
-                      ],
-                    ),
-                    if (_useCustomSound)
-                      DropdownButtonFormField<String>(
-                        value: _customSound,
-                        decoration: InputDecoration(
-                          labelText: context.tr('create_select_file'),
-                          border: OutlineInputBorder(),
-                        ),
-                        items: NotificationSounds.custom.entries.map((e) {
-                          return DropdownMenuItem(
-                            value: e.value,
-                            child: Text(context.tr(e.key)),
-                          );
-                        }).toList(),
-                        onChanged: (val) => setState(() => _customSound = val),
-                      ),
                   ],
                 ),
               ),

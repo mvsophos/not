@@ -48,7 +48,7 @@ class NotificationItem {
 
   // Звук
   final String soundName;
-  final String soundType; // 'default', 'built_in', 'custom'
+  final String soundType; // 'default', 'system' или старые 'built_in', 'custom'
 
   // Вибрация
   final bool vibrationEnabled;

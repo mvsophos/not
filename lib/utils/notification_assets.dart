@@ -1,22 +1,11 @@
-/// Справочники встроенных звуков и паттернов вибрации
-
 class NotificationSounds {
-  /// Встроенные звуки Android
-  static const Map<String, String> builtIn = {
-    'Стандартный': 'default',
-    'Системный': '@android:ringtone/notification',
-    'Sonic': 'sonic',
-    'S Phone': 's_phone',
-    'F Reel': 'f_reel',
-    'Rush': 'rush',
-    'Tidal Wave': 'tidal_wave',
-  };
-
-  /// Пользовательские звуки (путь относительно assets/)
-  static const Map<String, String> custom = {
-    'Bell': 'sounds/bell.ogg',
-    'Alert': 'sounds/alert.ogg',
-  };
+  // Старые версии сохраняли названия пресетов и пути к заглушкам.
+  static String resolve(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null && uri.scheme == 'content' && uri.host.isNotEmpty
+        ? value
+        : 'default';
+  }
 }
 
 class VibrationPatterns {

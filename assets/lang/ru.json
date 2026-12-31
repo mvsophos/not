@@ -32,6 +32,7 @@
   "create_repeat_title": "Повторять, если не прочитано",
   "create_repeat_desc": "Напоминание будет повторяться через указанный интервал",
   "create_repeat_every": "Каждые ",
+  "create_sound_error": "Не удалось выбрать звук уведомления",
   "create_sound_title": "Звук уведомления",
   "create_builtin_sound": "Встроенный звук",
   "create_custom_sound": "Использовать свой звук",

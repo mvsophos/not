@@ -44,7 +44,7 @@ Future<AndroidNotificationDetails> prepareReminderDetails({
       final ready = await reminderAlarm.invokeMethod<bool>('prepareChannel', {
         'channelId': details.channelId,
         'channelName': details.channelName,
-        'soundName': soundName,
+        'soundName': NotificationSounds.resolve(soundName),
         'timings': details.vibrationPattern!.toList(),
         'amplitude': amplitude,
       });
@@ -74,7 +74,8 @@ AndroidNotificationDetails reminderDetails({
       : null;
   final suffix = vibrationEnabled && amplitude > 0 ? '_a$amplitude' : '';
   final vibrationKey = pattern?.join('_') ?? 'off';
-  final soundKey = base64Url.encode(utf8.encode('$soundType/$soundName'));
+  final resolvedSound = NotificationSounds.resolve(soundName);
+  final soundKey = base64Url.encode(utf8.encode('$soundType/$resolvedSound'));
   final label = vibrationEnabled
       ? VibrationPatterns.getLabel(patternName)
       : 'Без вибрации';
@@ -88,9 +89,9 @@ AndroidNotificationDetails reminderDetails({
     actions: actions,
     color: unreadLabel == null ? null : const Color(0xFFD32F2F),
     subText: unreadLabel,
-    sound: soundName == 'default'
+    sound: resolvedSound == 'default'
         ? null
-        : UriAndroidNotificationSound(soundName),
+        : UriAndroidNotificationSound(resolvedSound),
     enableVibration: vibrationEnabled,
     vibrationPattern: pattern == null ? null : Int64List.fromList(pattern),
   );
