@@ -20,14 +20,21 @@ class NotificationSounds {
 }
 
 class VibrationPatterns {
-  /// Пресеты паттернов вибрации [включение_мс, выключение_мс, ...]
+  // В интерфейсе сначала импульс, затем пауза (миллисекунды).
   static const Map<String, List<int>> presets = {
-    'short': [100, 500],
-    'medium': [200, 1000],
-    'long': [500, 2000],
-    'double': [100, 50, 100, 500],
-    'triple': [100, 50, 100, 50, 100, 1000],
+    'short': [120],
+    'medium': [350],
+    'long': [900],
+    'double': [200, 200, 200],
+    'triple': [200, 200, 200, 200, 200],
   };
+
+  static List<int> androidTimings(String name, List<int> saved) {
+    // Старые записи содержат прежние значения пресетов.
+    final pulses = presets[name] ?? saved;
+    // Android начинает с задержки перед первым импульсом.
+    return [0, ...pulses];
+  }
 
   /// Получить паттерн по имени
   static List<int> getPattern(String name) {

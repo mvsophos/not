@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fit the portrait artwork inside Android 12's circular icon mask. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash"
+    android:insetLeft="31%"
+    android:insetRight="31%"
+    android:insetTop="16%"
+    android:insetBottom="16%" />

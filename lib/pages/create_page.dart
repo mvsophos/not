@@ -74,7 +74,10 @@ class _CreatePageState extends State<CreatePage> {
       _selectedSound = item.soundName;
       _soundType = item.soundType;
       _vibrationEnabled = item.vibrationEnabled;
-      _vibrationPatternName = item.vibrationPatternName;
+      _useCustomVibration = item.vibrationPatternName == 'custom';
+      if (!_useCustomVibration) {
+        _vibrationPatternName = item.vibrationPatternName;
+      }
       _customVibrationController.text = item.vibrationPattern.join(',');
     }
   }
@@ -642,7 +645,7 @@ class _CreatePageState extends State<CreatePage> {
                     if (_vibrationEnabled) ...[
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: _vibrationPatternName,
+                        value: _useCustomVibration ? null : _vibrationPatternName,
                         decoration: InputDecoration(
                           labelText: context.tr('create_vibration_pattern'),
                           border: OutlineInputBorder(),
@@ -654,7 +657,10 @@ class _CreatePageState extends State<CreatePage> {
                           );
                         }).toList(),
                         onChanged: (val) {
-                          setState(() => _vibrationPatternName = val!);
+                          setState(() {
+                            _vibrationPatternName = val!;
+                            _useCustomVibration = false;
+                          });
                         },
                       ),
                       const SizedBox(height: 12),

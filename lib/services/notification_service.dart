@@ -1,12 +1,13 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/services/reminder_details.dart';
 import 'package:secretary_bird/services/repeat_scheduler.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
 import 'package:secretary_bird/storage/settings_storage.dart';
@@ -85,8 +86,34 @@ class NotificationService {
     _notificationPermissionChecked = true;
 
     await RepeatScheduler.applyReadActions(_storage);
+    if (_hasNotificationPermission) await _migrateSchedules();
     _startNativeCheckTimer();
     _isInitialized = true;
+  }
+
+  // Старые расписания хранят идентификатор общего канала и прежний
+  // обработчик первого показа. Переносим только будущие уведомления.
+  Future<void> _migrateSchedules() async {
+    const key = 'reminder_channels_v2';
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(key) == true) return;
+    var complete = true;
+    for (final item in _storage.getScheduled()) {
+      if (!item.scheduledAt.isAfter(DateTime.now())) continue;
+      try {
+        if (item.hasSpam && RepeatScheduler.hasActiveChain(prefs, item.id)) {
+          continue;
+        }
+        await _scheduleNotification(item);
+        if (item.hasSpam && !(item.hasRepeat && item.autoReplanOnShow)) {
+          await RepeatScheduler.cancelFire(item.id);
+        }
+      } catch (error) {
+        complete = false;
+        debugPrint('Failed to migrate reminder ${item.id}: $error');
+      }
+    }
+    if (complete) await prefs.setBool(key, true);
   }
 
   // ---------------------------------------------------------------------------
@@ -223,24 +250,20 @@ class NotificationService {
 
   // ---------------------------------------------------------------------------
   // Планирование первоначального или регулярного уведомления.
-  // Этот метод не создаёт цепочку повторных напоминаний.
   // ---------------------------------------------------------------------------
 
   Future<void> _scheduleNotification(NotificationItem item) async {
     if (kIsWeb || item.isArchived || item.isRead) return;
 
-    // Повторяющиеся с автоперепланированием срабатывают через
-    // фоновый AlarmManager: тогда перепланирование работает и когда
-    // приложение закрыто.
-    final firedInBackground = await RepeatScheduler.scheduleFire(
-      item,
-      exact: _settings.useExactAlarm,
-      language: _settings.language.name,
-    );
+    final exact = await _useExactAlarms();
 
-    if (firedInBackground) return;
-    if (item.hasSpam) {
-      throw StateError('Could not schedule reminder');
+    if (!item.hasSpam && item.hasRepeat && item.autoReplanOnShow) {
+      final scheduled = await RepeatScheduler.scheduleFire(
+        item,
+        exact: exact,
+        language: _settings.language.name,
+      );
+      if (scheduled) return;
     }
 
     final scheduledTime = tz.TZDateTime.from(
@@ -249,15 +272,6 @@ class NotificationService {
     );
 
     final details = _buildNotificationDetails(item);
-
-    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-
-    final exact = _settings.useExactAlarm;
-
-    if (exact) {
-      await androidPlugin?.requestExactAlarmsPermission();
-    }
 
     final scheduleMode = exact
         ? AndroidScheduleMode.exactAllowWhileIdle
@@ -274,19 +288,37 @@ class NotificationService {
           UILocalNotificationDateInterpretation.absoluteTime,
       payload: item.id.toString(),
     );
+
+    // Сначала регистрируем основной показ независимо от фонового Dart.
+    if (item.hasSpam) {
+      await RepeatScheduler.scheduleNext(
+        item,
+        exact: exact,
+        language: _settings.language.name,
+      );
+      if (item.hasRepeat && item.autoReplanOnShow) {
+        await RepeatScheduler.scheduleFire(
+          item,
+          exact: exact,
+          language: _settings.language.name,
+          alreadyScheduled: true,
+        );
+      }
+    }
   }
 
   NotificationDetails _buildNotificationDetails(NotificationItem item) {
     return NotificationDetails(
-      android: AndroidNotificationDetails(
-        'reminder_channel',
-        'Напоминания',
-        channelDescription: 'Канал для пользовательских напоминаний',
-        importance: Importance.max,
-        priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
-        sound: _getAndroidSound(item),
-        vibrationPattern: _getVibrationPattern(item),
+      android: reminderDetails(
+        soundName: item.soundName,
+        soundType: item.soundType,
+        vibrationEnabled: item.vibrationEnabled,
+        vibrationPattern: item.vibrationPattern,
+        patternName: item.vibrationPatternName,
+        actions: item.hasSpam
+            ? RepeatScheduler.actions(
+                item.scheduledAt.millisecondsSinceEpoch, _settings.language.name)
+            : null,
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,
@@ -296,33 +328,24 @@ class NotificationService {
     );
   }
 
-  AndroidNotificationSound? _getAndroidSound(
-    NotificationItem item,
-  ) {
-    if (item.soundType == 'custom') {
-      return UriAndroidNotificationSound(item.soundName);
-    }
-
-    if (item.soundName == 'default') {
-      return null;
-    }
-
-    return UriAndroidNotificationSound(item.soundName);
-  }
-
-  Int64List? _getVibrationPattern(NotificationItem item) {
-    if (!item.vibrationEnabled) return null;
-
-    return Int64List.fromList(item.vibrationPattern);
-  }
-
   // ---------------------------------------------------------------------------
   // Повторные напоминания до прочтения.
   // ---------------------------------------------------------------------------
 
-  Future<void> _startReminders(NotificationItem item) =>
-      RepeatScheduler.scheduleNext(item,
-          exact: _settings.useExactAlarm, language: _settings.language.name);
+  Future<bool> _useExactAlarms() async {
+    if (!_settings.useExactAlarm) return false;
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    return await android?.canScheduleExactNotifications() ?? false;
+  }
+
+  Future<void> _startReminders(NotificationItem item) async {
+    await RepeatScheduler.scheduleNext(
+      item,
+      exact: await _useExactAlarms(),
+      language: _settings.language.name,
+    );
+  }
 
   Future<void> _cancelItemSchedules(int id) async {
     await _plugin.cancel(id);

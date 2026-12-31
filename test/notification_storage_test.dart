@@ -200,6 +200,23 @@ void main() {
 
   group('RepeatScheduler', () {
     final start = DateTime(2026, 1, 1, 10);
+    test('первый повтор считается от срока, а не от создания', () {
+      final reminder = item(id: 9, scheduledAt: start, repeatIntervalMinutes: 3);
+      final before = start.subtract(const Duration(hours: 2));
+      final after = start.add(const Duration(hours: 2));
+      expect(RepeatScheduler.firstReminder(reminder, before),
+          start.add(const Duration(minutes: 3)));
+      expect(RepeatScheduler.firstReminder(reminder, after),
+          after.add(const Duration(minutes: 3)));
+    });
+
+    test('разовый спам не забирает основной показ в фоновый Dart', () async {
+      final reminder = item(id: 9, scheduledAt: start, repeatIntervalMinutes: 1);
+      expect(await RepeatScheduler.scheduleFire(
+        reminder, exact: true, language: 'ru',
+      ), isFalse);
+    });
+
     test('повторы продолжаются после первого часа', () {
       for (final minutes in [1, 3, 5, 10, 1440]) {
         final shown = start.add(const Duration(hours: 2));

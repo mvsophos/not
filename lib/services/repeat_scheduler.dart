@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
@@ -9,6 +8,7 @@ import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/services/reminder_details.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
 
 @pragma('vm:entry-point')
@@ -111,8 +111,21 @@ class RepeatScheduler {
     }
   }
 
+  static bool hasActiveChain(SharedPreferences prefs, int id) =>
+      prefs.containsKey(_spamStateKey(id));
+
+  static Future<void> cancelFire(int id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_fireStateKey(id));
+    await AndroidAlarmManager.cancel(id);
+  }
+
   static DateTime nextReminder(DateTime shownAt, int minutes) =>
       shownAt.add(Duration(minutes: minutes));
+
+  static DateTime firstReminder(NotificationItem item, DateTime now) =>
+      nextReminder(item.scheduledAt.isAfter(now) ? item.scheduledAt : now,
+          item.repeatIntervalMinutes);
 
   static Future<void> scheduleNext(
     NotificationItem item, {
@@ -131,6 +144,7 @@ class RepeatScheduler {
       'soundType': item.soundType,
       'vibrationEnabled': item.vibrationEnabled,
       'vibrationPattern': item.vibrationPattern,
+      'vibrationPatternName': item.vibrationPatternName,
       'exact': exact,
       'active': true,
       'startedAt': startedAtMs,
@@ -145,7 +159,7 @@ class RepeatScheduler {
     // На всякий случай убираем старый alarm.
     await AndroidAlarmManager.cancel(_spamAlarmId(item.id));
 
-    final nextTime = nextReminder(DateTime.now(), item.repeatIntervalMinutes);
+    final nextTime = firstReminder(item, DateTime.now());
     final scheduled = await AndroidAlarmManager.oneShotAt(
       nextTime,
       _spamAlarmId(item.id),
@@ -156,9 +170,8 @@ class RepeatScheduler {
       rescheduleOnReboot: true,
     );
     if (!scheduled) {
-      // Alarm не удалось поставить — цепочка остановится сама,
-      // основной isolate перепланирует при следующем запуске.
       await prefs.remove(_spamStateKey(item.id));
+      throw StateError('Failed to schedule repeat for ${item.id}');
     }
   }
 
@@ -226,9 +239,10 @@ class RepeatScheduler {
     NotificationItem item, {
     required bool exact,
     required String language,
+    bool alreadyScheduled = false,
   }) async {
     if (kIsWeb) return false;
-    if (!item.hasSpam && !(item.hasRepeat && item.autoReplanOnShow)) {
+    if (!item.hasRepeat || !item.autoReplanOnShow) {
       return false;
     }
 
@@ -237,6 +251,7 @@ class RepeatScheduler {
     final state = <String, dynamic>{
       'id': item.id,
       'item': item.toMap(),
+      'alreadyScheduled': alreadyScheduled,
       'language': language,
       'exact': exact,
       'active': true,
@@ -319,10 +334,12 @@ class RepeatScheduler {
     final language = state['language'] as String? ?? 'en';
     await prefs.reload();
     if (prefs.getString(_fireStateKey(id)) != raw) return;
-    if (item.hasSpam) {
-      await scheduleNext(item, exact: exact, language: language);
+    if (state['alreadyScheduled'] != true) {
+      await _showNotification(id, item, language);
+      if (item.hasSpam) {
+        await scheduleNext(item, exact: exact, language: language);
+      }
     }
-    await _showNotification(id, item, language);
     if (!item.hasRepeat || !item.autoReplanOnShow) {
       await prefs.remove(_fireStateKey(id));
       return;
@@ -438,19 +455,15 @@ class RepeatScheduler {
   static Future<void> _showNotification(
       int id, NotificationItem item, String language) async {
     final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'reminder_channel',
-        'Напоминания',
-        channelDescription: 'Канал для пользовательских напоминаний',
-        importance: Importance.max,
-        priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
+      android: reminderDetails(
+        soundName: item.soundName,
+        soundType: item.soundType,
+        vibrationEnabled: item.vibrationEnabled,
+        vibrationPattern: item.vibrationPattern,
+        patternName: item.vibrationPatternName,
         actions: item.hasSpam
-            ? actions(item.scheduledAt.millisecondsSinceEpoch, language)
-            : null,
-        sound: _getAndroidSound(item.soundName, item.soundType),
-        vibrationPattern: item.vibrationEnabled
-            ? Int64List.fromList(item.vibrationPattern)
+            ? RepeatScheduler.actions(
+                item.scheduledAt.millisecondsSinceEpoch, language)
             : null,
       ),
     );
@@ -540,23 +553,18 @@ class RepeatScheduler {
         : const <int>[100, 500];
 
     final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'reminder_channel',
-        'Напоминания',
-        channelDescription: 'Канал для пользовательских напоминаний',
-        importance: Importance.max,
-        priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
-        color: const Color(0xFFD32F2F),
+      android: reminderDetails(
+        soundName: soundName,
+        soundType: soundType,
+        vibrationEnabled: vibrationEnabled,
+        vibrationPattern: vibrationPattern,
+        patternName: state['vibrationPatternName'] as String? ?? 'custom',
         actions: actions(occurrence, language),
-        subText: switch (language) {
+        unreadLabel: switch (language) {
           'ru' => 'Не прочитано',
           'fr' => 'Non lu',
           _ => 'Unread',
         },
-        sound: _getAndroidSound(soundName, soundType),
-        vibrationPattern:
-            vibrationEnabled ? Int64List.fromList(vibrationPattern) : null,
       ),
     );
 
@@ -573,12 +581,24 @@ class RepeatScheduler {
 
     await prefs.reload();
     if (prefs.getString(_spamStateKey(id)) != raw) return;
-    // Удаляем предыдущее отображение этого напоминания.
-    //
-    // Благодаря этому стабильный ID не превращается просто
-    // в "обновление" существующего notification.
-    await plugin.cancel(id);
+    // Сначала регистрируем следующий повтор. Ошибка показа текущего
+    // уведомления не должна оборвать всю цепочку.
+    final nextTime = nextReminder(DateTime.now(), intervalMinutes);
+    final exact = state['exact'] as bool? ?? true;
 
+    final scheduled = await AndroidAlarmManager.oneShotAt(
+      nextTime,
+      _spamAlarmId(id),
+      _repeatAlarmCallback,
+      exact: exact,
+      allowWhileIdle: true,
+      wakeup: true,
+      rescheduleOnReboot: true,
+    );
+    if (!scheduled) debugPrint('Failed to schedule repeat for $id');
+
+    await prefs.reload();
+    if (prefs.getString(_spamStateKey(id)) != raw) return;
     // Показываем новое уведомление с тем же логическим ID.
     await plugin.show(
       id,
@@ -595,32 +615,5 @@ class RepeatScheduler {
       }
       return;
     }
-    final nextTime = nextReminder(DateTime.now(), intervalMinutes);
-    final exact = state['exact'] as bool? ?? true;
-
-    await AndroidAlarmManager.oneShotAt(
-      nextTime,
-      _spamAlarmId(id),
-      _repeatAlarmCallback,
-      exact: exact,
-      allowWhileIdle: true,
-      wakeup: true,
-      rescheduleOnReboot: true,
-    );
-  }
-
-  static AndroidNotificationSound? _getAndroidSound(
-    String soundName,
-    String soundType,
-  ) {
-    if (soundType == 'custom') {
-      return UriAndroidNotificationSound(soundName);
-    }
-
-    if (soundName == 'default') {
-      return null;
-    }
-
-    return UriAndroidNotificationSound(soundName);
   }
 }
