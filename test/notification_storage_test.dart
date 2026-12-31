@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:reminder_alarm/reminder_alarm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -244,13 +244,19 @@ void main() {
       final calls = <MethodCall>[];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(AndroidAlarmManager.channel,
-          (call) async {
+      final prefs = await SharedPreferences.getInstance();
+      messenger.setMockMethodCallHandler(reminderAlarm, (call) async {
         calls.add(call);
-        return true;
+        if (call.method == 'schedule') {
+          await prefs.setString('repeat_scheduler_5', call.arguments as String);
+        } else if (call.method == 'read') {
+          await prefs.remove('repeat_scheduler_5');
+          await prefs.setInt('read_occurrence_5', call.arguments['occurrence']);
+        }
+        return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(
-          AndroidAlarmManager.channel, null));
+          reminderAlarm, null));
       final reminder = item(
               id: 5,
               scheduledAt: start,
@@ -259,13 +265,15 @@ void main() {
           .copyWith(autoReplanOnShow: true);
       await storage.save(reminder);
       await RepeatScheduler.scheduleNext(reminder, exact: true, language: 'ru');
-      final alarm =
-          calls.singleWhere((call) => call.method == 'Alarm.oneShotAt');
-      expect(alarm.arguments[0], 1000005);
-      expect(alarm.arguments[2], isTrue);
-      expect(alarm.arguments[3], isTrue);
-      expect(alarm.arguments[4], isTrue);
-      expect(alarm.arguments[6], isTrue);
+      expect(calls.single.method, 'schedule');
+      final state = jsonDecode(calls.single.arguments as String);
+      expect(state['id'], 5);
+      expect(state['exact'], isTrue);
+      expect(state['repeatIntervalMinutes'], 3);
+      expect(state['nextAt'], greaterThan(start.millisecondsSinceEpoch));
+      expect(state['unreadLabel'], 'Не прочитано');
+      expect(state['readLabel'], 'Прочитано');
+      expect(state['channelId'], startsWith('reminder_v2_'));
       calls.clear();
       final action =
           RepeatScheduler.actions(start.millisecondsSinceEpoch, 'ru').single;
@@ -276,11 +284,13 @@ void main() {
         id: 5,
         actionId: action.id,
       ));
-      expect(calls.single.method, 'Alarm.cancel');
-      expect(calls.single.arguments, [1000005]);
+      expect(calls.single.method, 'read');
+      expect(calls.single.arguments, {
+        'id': 5,
+        'occurrence': start.millisecondsSinceEpoch,
+      });
       await RepeatScheduler.applyReadActions(storage);
       expect(storage.getById(5)!.isArchived, isFalse);
-      final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey('repeat_scheduler_5'), isFalse);
     });
 

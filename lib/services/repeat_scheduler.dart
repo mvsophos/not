@@ -5,6 +5,7 @@ import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hive/hive.dart';
+import 'package:reminder_alarm/reminder_alarm.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:secretary_bird/models/notification_item.dart';
@@ -42,10 +43,10 @@ class RepeatScheduler {
     await prefs.reload();
     final raw = prefs.getString(_spamStateKey(id));
     if (raw == null || jsonDecode(raw)['startedAt'] != occurrence) return;
-    // Hive принадлежит основному isolate. Сохраняем отметку для него.
-    await prefs.setInt('$_readPrefix$id', occurrence);
-    await prefs.remove(_spamStateKey(id));
-    await AndroidAlarmManager.cancel(_spamAlarmId(id));
+    await reminderAlarm.invokeMethod<void>('read', {
+      'id': id,
+      'occurrence': occurrence,
+    });
   }
 
   static Future<bool> applyReadActions(NotificationStorage storage) async {
@@ -79,10 +80,6 @@ class RepeatScheduler {
   /// фоновый isolate даже когда приложение закрыто.
   static const String _fireStatePrefix = 'fire_scheduler_';
 
-  /// Смещение ID alarm'а спам-цепочки, чтобы не пересекаться
-  /// с ID fire-alarm'а (он равен id уведомления).
-  static const int _spamAlarmIdOffset = 1000000;
-
   /// Ключ SharedPreferences с путём к боксам Hive.
   /// Основной isolate сохраняет его при старте, фоновый isolate
   /// открывает бокс по этому пути.
@@ -96,18 +93,33 @@ class RepeatScheduler {
     return '$_fireStatePrefix$notificationId';
   }
 
-  static int _spamAlarmId(int notificationId) {
-    return notificationId + _spamAlarmIdOffset;
-  }
-
   static Future<void> initialize({String? hivePath}) async {
     if (kIsWeb) return;
 
+    await reminderAlarm.invokeMethod<void>('restore');
     await AndroidAlarmManager.initialize();
 
-    if (hivePath != null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_hivePathKey, hivePath);
+    final prefs = await SharedPreferences.getInstance();
+    if (hivePath != null) await prefs.setString(_hivePathKey, hivePath);
+    await prefs.reload();
+    final chains = prefs.getKeys().where((k) => k.startsWith(_spamStatePrefix));
+    for (final key in chains) {
+      try {
+        final state = jsonDecode(prefs.getString(key)!) as Map<String, dynamic>;
+        if (state['active'] != true || state.containsKey('nextAt')) continue;
+        final id = state['id'] as int;
+        final due =
+            DateTime.fromMillisecondsSinceEpoch(state['startedAt'] as int);
+        final interval = state['repeatIntervalMinutes'] as int;
+        if (interval <= 0) continue;
+        final next = nextReminder(due, interval);
+        final now = DateTime.now();
+        await _register(state, next.isAfter(now) ? next : now);
+        // Старый AlarmManager использовал отдельное пространство ID.
+        await AndroidAlarmManager.cancel(1000000 + id);
+      } catch (error) {
+        debugPrint('Failed to migrate $key: $error');
+      }
     }
   }
 
@@ -133,7 +145,6 @@ class RepeatScheduler {
     required String language,
   }) async {
     if (kIsWeb || !item.hasSpam || item.isRead || item.isArchived) return;
-    final prefs = await SharedPreferences.getInstance();
     final startedAtMs = item.scheduledAt.millisecondsSinceEpoch;
     final state = <String, dynamic>{
       'id': item.id,
@@ -151,28 +162,34 @@ class RepeatScheduler {
       'language': language,
     };
 
-    await prefs.setString(
-      _spamStateKey(item.id),
-      jsonEncode(state),
-    );
+    await _register(state, firstReminder(item, DateTime.now()));
+  }
 
-    // На всякий случай убираем старый alarm.
-    await AndroidAlarmManager.cancel(_spamAlarmId(item.id));
-
-    final nextTime = firstReminder(item, DateTime.now());
-    final scheduled = await AndroidAlarmManager.oneShotAt(
-      nextTime,
-      _spamAlarmId(item.id),
-      _repeatAlarmCallback,
-      exact: exact,
-      allowWhileIdle: true,
-      wakeup: true,
-      rescheduleOnReboot: true,
+  static Future<void> _register(
+    Map<String, dynamic> state,
+    DateTime next,
+  ) async {
+    final language = state['language'] as String? ?? 'en';
+    final details = reminderDetails(
+      soundName: state['soundName'] as String? ?? 'default',
+      soundType: state['soundType'] as String? ?? 'default',
+      vibrationEnabled: state['vibrationEnabled'] as bool? ?? true,
+      vibrationPattern: (state['vibrationPattern'] as List).cast<int>(),
+      patternName: state['vibrationPatternName'] as String? ?? 'custom',
     );
-    if (!scheduled) {
-      await prefs.remove(_spamStateKey(item.id));
-      throw StateError('Failed to schedule repeat for ${item.id}');
-    }
+    state.addAll({
+      'nextAt': next.millisecondsSinceEpoch,
+      'channelId': details.channelId,
+      'channelName': details.channelName,
+      'timings': details.vibrationPattern?.toList() ?? <int>[],
+      'readLabel': actions(state['startedAt'] as int, language).single.title,
+      'unreadLabel': switch (language) {
+        'ru' => 'Не прочитано',
+        'fr' => 'Non lu',
+        _ => 'Unread',
+      },
+    });
+    await reminderAlarm.invokeMethod<void>('schedule', jsonEncode(state));
   }
 
   /// Полностью останавливает повторение конкретного уведомления:
@@ -182,14 +199,9 @@ class RepeatScheduler {
 
     final prefs = await SharedPreferences.getInstance();
 
-    // Сначала выключаем состояние.
-    // Поэтому даже если callback уже начал запускаться,
-    // он увидит active=false/отсутствие состояния.
-    await prefs.remove(_spamStateKey(notificationId));
+    await reminderAlarm.invokeMethod<void>('cancel', notificationId);
     await prefs.remove(_fireStateKey(notificationId));
-
     await AndroidAlarmManager.cancel(notificationId);
-    await AndroidAlarmManager.cancel(_spamAlarmId(notificationId));
   }
 
   /// Останавливает все повторные уведомления.
@@ -217,7 +229,7 @@ class RepeatScheduler {
         if (key.startsWith(_fireStatePrefix)) {
           await AndroidAlarmManager.cancel(id);
         } else {
-          await AndroidAlarmManager.cancel(_spamAlarmId(id));
+          await reminderAlarm.invokeMethod<void>('cancel', id);
         }
       } catch (_) {
         // Повреждённое состояние планировщика просто удаляем.
@@ -490,130 +502,5 @@ class RepeatScheduler {
       details,
       payload: id.toString(),
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Фоновый колбэк спам-цепочки.
-  // ---------------------------------------------------------------------------
-
-  /// Этот метод вызывается Android AlarmManager в отдельном
-  /// background isolate.
-  @pragma('vm:entry-point')
-  static Future<void> _repeatAlarmCallback(int alarmId) async {
-    // Alarm зарегистрирован со смещением — восстанавливаем id уведомления.
-    final id = alarmId - _spamAlarmIdOffset;
-    DartPluginRegistrant.ensureInitialized();
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-
-    final raw = prefs.getString(_spamStateKey(id));
-
-    // Пользователь уже прочитал уведомление,
-    // либо состояние планировщика больше не существует.
-    if (raw == null) return;
-
-    Map<String, dynamic> state;
-
-    try {
-      state = jsonDecode(raw) as Map<String, dynamic>;
-    } catch (_) {
-      await prefs.remove(_spamStateKey(id));
-      return;
-    }
-
-    if (state['active'] != true) {
-      return;
-    }
-
-    final title = state['title'] as String? ?? '';
-    final body = state['body'] as String? ?? '';
-
-    final intervalMinutes = state['repeatIntervalMinutes'] as int? ?? 0;
-
-    if (intervalMinutes <= 0) {
-      await prefs.remove(_spamStateKey(id));
-      return;
-    }
-
-    final occurrence = state['startedAt'] as int?;
-    if (occurrence == null) return;
-    final language = state['language'] as String? ?? 'en';
-
-    final soundName = state['soundName'] as String? ?? 'default';
-
-    final soundType = state['soundType'] as String? ?? 'default';
-
-    final vibrationEnabled = state['vibrationEnabled'] as bool? ?? true;
-
-    final vibrationPatternRaw = state['vibrationPattern'];
-
-    final vibrationPattern = vibrationPatternRaw is List
-        ? vibrationPatternRaw.map((value) => value as int).toList()
-        : const <int>[100, 500];
-
-    final details = NotificationDetails(
-      android: reminderDetails(
-        soundName: soundName,
-        soundType: soundType,
-        vibrationEnabled: vibrationEnabled,
-        vibrationPattern: vibrationPattern,
-        patternName: state['vibrationPatternName'] as String? ?? 'custom',
-        actions: actions(occurrence, language),
-        unreadLabel: switch (language) {
-          'ru' => 'Не прочитано',
-          'fr' => 'Non lu',
-          _ => 'Unread',
-        },
-      ),
-    );
-
-    final plugin = FlutterLocalNotificationsPlugin();
-
-    const initializationSettings = InitializationSettings(
-      android: AndroidInitializationSettings(
-        '@mipmap/ic_launcher',
-      ),
-    );
-
-    await plugin.initialize(initializationSettings,
-        onDidReceiveBackgroundNotificationResponse: onReminderAction);
-
-    await prefs.reload();
-    if (prefs.getString(_spamStateKey(id)) != raw) return;
-    // Сначала регистрируем следующий повтор. Ошибка показа текущего
-    // уведомления не должна оборвать всю цепочку.
-    final nextTime = nextReminder(DateTime.now(), intervalMinutes);
-    final exact = state['exact'] as bool? ?? true;
-
-    final scheduled = await AndroidAlarmManager.oneShotAt(
-      nextTime,
-      _spamAlarmId(id),
-      _repeatAlarmCallback,
-      exact: exact,
-      allowWhileIdle: true,
-      wakeup: true,
-      rescheduleOnReboot: true,
-    );
-    if (!scheduled) debugPrint('Failed to schedule repeat for $id');
-
-    await prefs.reload();
-    if (prefs.getString(_spamStateKey(id)) != raw) return;
-    // Показываем новое уведомление с тем же логическим ID.
-    await plugin.show(
-      id,
-      title,
-      body,
-      details,
-      payload: id.toString(),
-    );
-
-    await prefs.reload();
-    if (prefs.getString(_spamStateKey(id)) != raw) {
-      if (prefs.getInt('$_readPrefix$id') == occurrence) {
-        await plugin.cancel(id);
-      }
-      return;
-    }
   }
 }

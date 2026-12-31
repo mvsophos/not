@@ -8,6 +8,8 @@ environment:
   flutter: ">=3.16.0"
 
 dependencies:
+  reminder_alarm:
+    path: packages/reminder_alarm
   flutter:
     sdk: flutter
   flutter_local_notifications: ^17.1.0
