@@ -1,6 +1,11 @@
 class NotificationSounds {
+  static bool isBird(String value) => RegExp(
+        r'^android\.resource://com\.notificationmanager\.notification_manager/raw/secretary_bird_[1-4]$',
+      ).hasMatch(value);
+
   // Старые версии сохраняли названия пресетов и пути к заглушкам.
   static String resolve(String value) {
+    if (isBird(value)) return value;
     final uri = Uri.tryParse(value);
     return uri != null && uri.scheme == 'content' && uri.host.isNotEmpty
         ? value

@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:secretary_bird/models/notification_item.dart';
+import 'package:secretary_bird/services/reminder_details.dart';
 import 'package:secretary_bird/services/repeat_scheduler.dart';
 import 'package:secretary_bird/storage/notification_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -237,6 +238,42 @@ void main() {
       expect(storage.getById(1)!.isArchived, isTrue);
       expect(storage.getById(1)!.isRead, isTrue);
       expect(prefs.containsKey('read_occurrence_1'), isFalse);
+    });
+
+    test('повтор сохраняет канал, запись птицы и рисунок основного сигнала',
+        () async {
+      const sound = 'android.resource://com.notificationmanager.notification_manager'
+          '/raw/secretary_bird_1';
+      final reminder = item(id: 7, scheduledAt: start, repeatIntervalMinutes: 1)
+          .copyWith(
+        soundName: sound,
+        soundType: 'bird',
+        vibrationPatternName: 'triple',
+        vibrationAmplitude: 170,
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      late Map<String, dynamic> state;
+      messenger.setMockMethodCallHandler(reminderAlarm, (call) async {
+        if (call.method == 'prepareChannel') return true;
+        expect(call.method, 'schedule');
+        state = jsonDecode(call.arguments as String) as Map<String, dynamic>;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(reminderAlarm, null));
+      final primary = await prepareReminderDetails(
+        amplitude: reminder.vibrationAmplitude,
+        soundName: reminder.soundName,
+        soundType: reminder.soundType,
+        vibrationEnabled: reminder.vibrationEnabled,
+        vibrationPattern: reminder.vibrationPattern,
+        patternName: reminder.vibrationPatternName,
+      );
+      await RepeatScheduler.scheduleNext(reminder, exact: true, language: 'ru');
+      expect(state['soundName'], sound);
+      expect(state['channelId'], primary.channelId);
+      expect(state['timings'], primary.vibrationPattern);
+      expect(state['amplitude'], 170);
     });
 
     test('один повтор и отмена без затрагивания регулярного расписания',

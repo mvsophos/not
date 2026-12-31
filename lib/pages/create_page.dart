@@ -39,6 +39,14 @@ class _CreatePageState extends State<CreatePage> {
   String _selectedSound = 'default';
   static const _sounds = MethodChannel('secretary_bird/sound');
   String? _soundTitle;
+  Map<String, String> _birdSounds = const {};
+  static const _profiles = {
+    '1': (label: 'signal_important_urgent', pattern: 'triple'),
+    '2': (label: 'signal_important', pattern: 'long'),
+    '3': (label: 'signal_urgent', pattern: 'double'),
+    '4': (label: 'signal_routine', pattern: 'short'),
+  };
+
   bool get _canPickSound =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -62,6 +70,7 @@ class _CreatePageState extends State<CreatePage> {
   void initState() {
     super.initState();
     _initService();
+    if (_canPickSound) _loadBirdSounds();
     supportsNotificationAmplitude().then((supported) {
       if (mounted && supported) setState(() => _canSetAmplitude = true);
     });
@@ -135,6 +144,37 @@ class _CreatePageState extends State<CreatePage> {
     }
   }
 
+  Future<void> _loadBirdSounds() async {
+    try {
+      final sounds = await _sounds.invokeMapMethod<String, String>('birdSounds');
+      if (mounted && sounds != null) setState(() => _birdSounds = sounds);
+    } on PlatformException {
+      // Системный выбор доступен и без встроенных записей.
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  void _applyProfile(String key) {
+    final profile = _profiles[key]!;
+    setState(() {
+      _selectedSound = _birdSounds[key]!;
+      _soundTitle = null;
+      _vibrationEnabled = true;
+      _useCustomVibration = false;
+      _vibrationPatternName = profile.pattern;
+      _vibrationAmplitude = 0;
+    });
+  }
+
+  String _soundLabel(BuildContext context) {
+    if (_selectedSound == 'default') return context.tr('sound_default');
+    if (NotificationSounds.isBird(_selectedSound)) {
+      return context.tr('sound_bird', namedArgs: {'n': _selectedSound.split('_').last});
+    }
+    return _soundTitle ?? context.tr('sound_system');
+  }
+
   Future<void> _loadSoundTitle(String uri) async {
     try {
       final title = await _sounds.invokeMethod<String>('title', uri);
@@ -150,7 +190,7 @@ class _CreatePageState extends State<CreatePage> {
     try {
       final choice = await _sounds.invokeMapMethod<String, String?>(
         'pick',
-        _selectedSound,
+        NotificationSounds.isBird(_selectedSound) ? 'default' : _selectedSound,
       );
       if (!mounted || choice == null) return;
       setState(() {
@@ -177,7 +217,9 @@ class _CreatePageState extends State<CreatePage> {
     }
 
     final soundName = _selectedSound;
-    final soundType = soundName == 'default' ? 'default' : 'system';
+    final soundType = NotificationSounds.isBird(soundName)
+        ? 'bird'
+        : soundName == 'default' ? 'default' : 'system';
 
     // Определяем вибрацию
     List<int> vibrationPattern;
@@ -595,11 +637,27 @@ class _CreatePageState extends State<CreatePage> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    if (_birdSounds.isNotEmpty) ...[
+                      Text(context.tr('signal_profiles')),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final entry in _profiles.entries)
+                            if (_birdSounds.containsKey(entry.key))
+                              ChoiceChip(
+                                label: Text(context.tr(entry.value.label)),
+                                selected: _selectedSound == _birdSounds[entry.key] &&
+                                    _vibrationEnabled &&
+                                    !_useCustomVibration &&
+                                    _vibrationPatternName == entry.value.pattern,
+                                onSelected: (_) => _applyProfile(entry.key),
+                              ),
+                        ],
+                      ),
+                    ],
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(_selectedSound == 'default'
-                          ? context.tr('sound_default')
-                          : _soundTitle ?? context.tr('sound_system')),
+                      title: Text(_soundLabel(context)),
                       trailing: _canPickSound
                           ? const Icon(Icons.chevron_right)
                           : null,

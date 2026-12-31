@@ -21,11 +21,25 @@ class MainActivity : FlutterActivity() {
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 } else Uri.parse(value)
                 when (call.method) {
+                    "birdSounds" -> result.success(birdSounds())
                     "title" -> result.success(soundTitle(current))
                     "pick" -> pickSound(current, result)
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    // Use resource names so an app update can renumber resource IDs safely.
+    @Suppress("DiscouragedApi")
+    private fun birdSounds(): Map<String, String> {
+        val sounds = mutableMapOf<String, String>()
+        for (index in 1..4) {
+            val name = "secretary_bird_$index"
+            if (resources.getIdentifier(name, "raw", packageName) != 0) {
+                sounds[index.toString()] = "android.resource://$packageName/raw/$name"
+            }
+        }
+        return sounds
     }
 
     private fun soundTitle(uri: Uri): String? = runCatching {
