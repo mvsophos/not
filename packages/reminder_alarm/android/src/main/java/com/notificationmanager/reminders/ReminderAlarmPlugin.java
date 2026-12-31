@@ -14,6 +14,13 @@ public final class ReminderAlarmPlugin implements FlutterPlugin {
         channel.setMethodCallHandler((call, result) -> {
             try {
                 switch (call.method) {
+                    case "supportsAmplitude":
+                        result.success(VibrationChannels.supported(context));
+                        return;
+                    case "prepareChannel":
+                        result.success(VibrationChannels.prepare(context,
+                            new JSONObject((java.util.Map<?, ?>) call.arguments)));
+                        return;
                     case "restore":
                         ReminderReceiver.restore(context);
                         break;

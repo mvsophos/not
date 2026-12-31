@@ -52,6 +52,8 @@ class NotificationItem {
 
   // Вибрация
   final bool vibrationEnabled;
+  /// 0 — системная сила вибрации.
+  final int vibrationAmplitude;
   final String vibrationPatternName;
   final List<int> vibrationPattern;
 
@@ -75,6 +77,7 @@ class NotificationItem {
     this.soundName = 'default',
     this.soundType = 'default',
     this.vibrationEnabled = true,
+    this.vibrationAmplitude = 0,
     this.vibrationPatternName = 'medium',
     this.vibrationPattern = const [100, 500],
   });
@@ -165,6 +168,7 @@ class NotificationItem {
       'soundName': soundName,
       'soundType': soundType,
       'vibrationEnabled': vibrationEnabled,
+      'vibrationAmplitude': vibrationAmplitude,
       'vibrationPatternName': vibrationPatternName,
       'vibrationPattern': vibrationPattern,
     };
@@ -213,6 +217,7 @@ class NotificationItem {
       soundName: map['soundName'] as String,
       soundType: map['soundType'] as String,
       vibrationEnabled: map['vibrationEnabled'] as bool,
+      vibrationAmplitude: map['vibrationAmplitude'] as int? ?? 0,
       vibrationPatternName: map['vibrationPatternName'] as String,
       vibrationPattern: vibrationPattern,
     );
@@ -237,6 +242,7 @@ class NotificationItem {
     String? soundName,
     String? soundType,
     bool? vibrationEnabled,
+    int? vibrationAmplitude,
     String? vibrationPatternName,
     List<int>? vibrationPattern,
   }) {
@@ -261,6 +267,7 @@ class NotificationItem {
       soundName: soundName ?? this.soundName,
       soundType: soundType ?? this.soundType,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+      vibrationAmplitude: vibrationAmplitude ?? this.vibrationAmplitude,
       vibrationPatternName: vibrationPatternName ?? this.vibrationPatternName,
       vibrationPattern: vibrationPattern ?? this.vibrationPattern,
     );

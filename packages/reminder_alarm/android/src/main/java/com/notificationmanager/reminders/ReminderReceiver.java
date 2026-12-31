@@ -131,6 +131,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = manager.getNotificationChannel(channelId);
+            if (channel == null && state.optInt("amplitude") > 0 &&
+                    VibrationChannels.prepare(c, state)) {
+                channel = manager.getNotificationChannel(channelId);
+            }
             if (channel == null) {
                 channel = new NotificationChannel(channelId, state.getString("channelName"),
                     NotificationManager.IMPORTANCE_HIGH);

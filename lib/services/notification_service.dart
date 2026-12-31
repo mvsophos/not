@@ -150,6 +150,7 @@ class NotificationService {
     String soundName = 'default',
     String soundType = 'default',
     bool vibrationEnabled = true,
+    int vibrationAmplitude = 0,
     String vibrationPatternName = 'medium',
     List<int> vibrationPattern = const [100, 500],
   }) async {
@@ -179,6 +180,7 @@ class NotificationService {
       soundName: soundName,
       soundType: soundType,
       vibrationEnabled: vibrationEnabled,
+      vibrationAmplitude: vibrationAmplitude,
       vibrationPatternName: vibrationPatternName,
       vibrationPattern: vibrationPattern,
     );
@@ -225,6 +227,7 @@ class NotificationService {
         soundName: updated.soundName,
         soundType: updated.soundType,
         vibrationEnabled: updated.vibrationEnabled,
+        vibrationAmplitude: updated.vibrationAmplitude,
         vibrationPatternName: updated.vibrationPatternName,
         vibrationPattern: updated.vibrationPattern,
       );
@@ -271,7 +274,7 @@ class NotificationService {
       tz.local,
     );
 
-    final details = _buildNotificationDetails(item);
+    final details = await _buildNotificationDetails(item);
 
     final scheduleMode = exact
         ? AndroidScheduleMode.exactAllowWhileIdle
@@ -307,9 +310,10 @@ class NotificationService {
     }
   }
 
-  NotificationDetails _buildNotificationDetails(NotificationItem item) {
+  Future<NotificationDetails> _buildNotificationDetails(NotificationItem item) async {
     return NotificationDetails(
-      android: reminderDetails(
+      android: await prepareReminderDetails(
+        amplitude: item.vibrationAmplitude,
         soundName: item.soundName,
         soundType: item.soundType,
         vibrationEnabled: item.vibrationEnabled,
@@ -410,7 +414,7 @@ class NotificationService {
         item.id,
         item.title,
         item.body,
-        _buildNotificationDetails(item),
+        await _buildNotificationDetails(item),
         payload: item.id.toString(),
       );
 

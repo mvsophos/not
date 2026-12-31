@@ -31,6 +31,15 @@ void main() {
         vibrationPattern: const [100, 500],
       );
 
+  test('сила вибрации сохраняется, старые записи используют системную', () {
+    final changed = sample().copyWith(vibrationAmplitude: 170);
+    final map = changed.toMap();
+    expect(NotificationItem.fromMap(map).vibrationAmplitude, 170);
+    expect(changed.copyWith(title: 'Новое').vibrationAmplitude, 170);
+    map.remove('vibrationAmplitude');
+    expect(NotificationItem.fromMap(map).vibrationAmplitude, 0);
+  });
+
   test('toMap/fromMap: круговая сериализация сохраняет все поля', () {
     final restored = NotificationItem.fromMap(sample().toMap());
 

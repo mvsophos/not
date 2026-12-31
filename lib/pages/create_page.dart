@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:secretary_bird/models/notification_item.dart';
 import 'package:secretary_bird/services/notification_service.dart';
+import 'package:secretary_bird/services/reminder_details.dart';
 import 'package:secretary_bird/utils/app_constants.dart';
 import 'package:secretary_bird/utils/notification_assets.dart';
 
@@ -41,6 +42,14 @@ class _CreatePageState extends State<CreatePage> {
 
   // Вибрация
   bool _vibrationEnabled = true;
+  bool _canSetAmplitude = false;
+  int _vibrationAmplitude = 0;
+  static const _strengths = {
+    0: 'vibration_system',
+    85: 'vibration_soft',
+    170: 'vibration_moderate',
+    255: 'vibration_strong',
+  };
   String _vibrationPatternName = 'medium';
   bool _useCustomVibration = false;
   final _customVibrationController = TextEditingController(text: '100,500');
@@ -51,6 +60,9 @@ class _CreatePageState extends State<CreatePage> {
   void initState() {
     super.initState();
     _initService();
+    supportsNotificationAmplitude().then((supported) {
+      if (mounted && supported) setState(() => _canSetAmplitude = true);
+    });
     // Предзаполняем форму при редактировании
     if (widget.initialItem != null) {
       final item = widget.initialItem!;
@@ -74,6 +86,9 @@ class _CreatePageState extends State<CreatePage> {
       _selectedSound = item.soundName;
       _soundType = item.soundType;
       _vibrationEnabled = item.vibrationEnabled;
+      if (_strengths.containsKey(item.vibrationAmplitude)) {
+        _vibrationAmplitude = item.vibrationAmplitude;
+      }
       _useCustomVibration = item.vibrationPatternName == 'custom';
       if (!_useCustomVibration) {
         _vibrationPatternName = item.vibrationPatternName;
@@ -182,6 +197,7 @@ class _CreatePageState extends State<CreatePage> {
           soundName: soundName,
           soundType: soundType,
           vibrationEnabled: _vibrationEnabled,
+          vibrationAmplitude: _vibrationAmplitude,
           vibrationPatternName: vibrationPatternName,
           vibrationPattern: vibrationPattern,
         );
@@ -203,6 +219,7 @@ class _CreatePageState extends State<CreatePage> {
           soundName: soundName,
           soundType: soundType,
           vibrationEnabled: _vibrationEnabled,
+          vibrationAmplitude: _vibrationAmplitude,
           vibrationPatternName: vibrationPatternName,
           vibrationPattern: vibrationPattern,
         );
@@ -643,6 +660,26 @@ class _CreatePageState extends State<CreatePage> {
                       },
                     ),
                     if (_vibrationEnabled) ...[
+                      if (_canSetAmplitude) ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int>(
+                          value: _vibrationAmplitude,
+                          decoration: InputDecoration(
+                            labelText: context.tr('vibration_strength'),
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final entry in _strengths.entries)
+                              DropdownMenuItem(
+                                value: entry.key,
+                                child: Text(context.tr(entry.value)),
+                              ),
+                          ],
+                          onChanged: (value) => setState(() {
+                            _vibrationAmplitude = value ?? 0;
+                          }),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
                         value: _useCustomVibration ? null : _vibrationPatternName,

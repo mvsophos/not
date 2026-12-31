@@ -154,6 +154,7 @@ class RepeatScheduler {
       'soundName': item.soundName,
       'soundType': item.soundType,
       'vibrationEnabled': item.vibrationEnabled,
+      'amplitude': item.vibrationAmplitude,
       'vibrationPattern': item.vibrationPattern,
       'vibrationPatternName': item.vibrationPatternName,
       'exact': exact,
@@ -170,7 +171,8 @@ class RepeatScheduler {
     DateTime next,
   ) async {
     final language = state['language'] as String? ?? 'en';
-    final details = reminderDetails(
+    final details = await prepareReminderDetails(
+      amplitude: state['amplitude'] as int? ?? 0,
       soundName: state['soundName'] as String? ?? 'default',
       soundType: state['soundType'] as String? ?? 'default',
       vibrationEnabled: state['vibrationEnabled'] as bool? ?? true,
@@ -467,7 +469,8 @@ class RepeatScheduler {
   static Future<void> _showNotification(
       int id, NotificationItem item, String language) async {
     final details = NotificationDetails(
-      android: reminderDetails(
+      android: await prepareReminderDetails(
+        amplitude: item.vibrationAmplitude,
         soundName: item.soundName,
         soundType: item.soundType,
         vibrationEnabled: item.vibrationEnabled,
